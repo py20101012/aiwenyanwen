@@ -3,6 +3,26 @@
 @tailwind utilities;
 
 :root { --ink: #1e2d28; --muted: #66736e; --paper: #f8f4ea; --line: #ded8ca; --gold: #bd7d25; --gold-pale: #fff0cf; --sage: #e4ece1; --forest: #244b40; }
+/* 墨境寻光：在原有阅读体验上加入更具故事感的初级任务界面。 */
+main .hero { background: radial-gradient(circle at 78% 60%, #416d5c 0, #244b40 34%, #18382f 100%); box-shadow: 0 22px 50px rgba(31,58,48,.18); border-radius: 6px; }
+main .hero::before { content: "墨"; position: absolute; z-index: 0; right: 8%; top: 11%; color: rgba(246,235,203,.11); font-size: 260px; line-height: 1; font-weight: 700; }
+main .hero-copy { position: relative; z-index: 1; max-width: 500px; }
+main .article-card { min-height: 315px; background: linear-gradient(145deg,#fffdf7,#f8f4e9); transition: transform .2s, box-shadow .2s, border-color .2s; }
+main .article-card:hover { transform: translateY(-5px); border-color: #c59c5a; box-shadow: 0 16px 30px rgba(43,50,35,.12); }
+main .article-card .article-theme { color: #a87932; font-size: 13px; margin: 47px 0 9px; }
+main .article-card .card-mission { color: #5c6d61; font-size: 13px; line-height: 1.65; margin: 18px 0 0; }
+main .article-card div { margin-top: 20px; }
+main .article-card div span:last-child { color: #a87932; }
+.evidence-box, .transfer-box { margin-top: 17px; padding: 16px; border: 1px dashed #cbb484; background: #fffaf0; }
+.mission-label { margin: 0 0 8px; color: #9a742f; font: 700 11px system-ui, sans-serif; letter-spacing: .12em; }
+.evidence-box h3, .transfer-box h3 { margin: 0 0 11px; font-size: 14px; line-height: 1.7; }
+.evidence-choice, .transfer-choice { display: flex; align-items: center; gap: 8px; width: 100%; margin: 7px 0 0; padding: 8px 9px; text-align: left; border: 1px solid #e0d8c6; background: #fffdf8; color: #425249; font-size: 12px; }
+.evidence-choice i, .transfer-choice span { display: grid; flex: 0 0 19px; place-items: center; width: 19px; height: 19px; color: #8c7447; background: #eee8d9; border-radius: 50%; font: 12px system-ui, sans-serif; font-style: normal; }
+.evidence-choice.chosen, .transfer-choice.selected { border-color: #759474; background: #edf5e9; color: #315e4e; }
+.evidence-choice.chosen i, .transfer-choice.selected span { background: #477b62; color: white; }
+.evidence-check { width: 100%; margin-top: 11px; padding: 8px; border: 0; background: #365f50; color: white; font: 12px system-ui, sans-serif; }.evidence-check:disabled { opacity: .45; }
+.evidence-feedback { margin: 9px 0 0; padding: 8px; font: 12px/1.55 system-ui, sans-serif; }.evidence-feedback.pass { color: #28604d; background: #e1efe1; }.evidence-feedback.retry { color: #895b28; background: #fbecd4; }
+.transfer-box { border-style: solid; border-color: #d8e0ce; background: #f6faf2; }.transfer-box blockquote { margin: 10px 0; padding: 8px 10px; border-left: 3px solid #98b28f; background: white; color: #365447; font-size: 14px; line-height: 1.7; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--paper); font-family: "Noto Serif SC", "Songti SC", SimSun, serif; }
 button { font: inherit; cursor: pointer; }
