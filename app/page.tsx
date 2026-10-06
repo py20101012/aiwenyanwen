@@ -110,6 +110,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
           return note ? <button key={segmentIndex} className="term" onClick={() => onSelect(note)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
         <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 金色字词不会马上告诉你答案；先找线索，再收进证据匣。</p></div>
+        <ReadingCompass article={article} />
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
       </article>
       <aside className="hint-card" aria-live="polite">
@@ -129,6 +130,20 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
       </aside>
     </div>
   </section>;
+}
+
+function ReadingCompass({ article }: { article: Article }) {
+  const items = [
+    { title: "不变量", subtitle: "可积累的常见用法", className: "stable", entries: article.compass.stable },
+    { title: "变量", subtitle: "这一次要放回语境判断", className: "variable", entries: article.compass.variable },
+    { title: "阳", subtitle: "原文中能够看见的事实", className: "yang", entries: article.compass.yang },
+    { title: "阴", subtitle: "由证据支持的理解", className: "yin", entries: article.compass.yin },
+  ];
+  return <details className="reading-compass" open>
+    <summary><span>读法罗盘</span><b>用“四个方向”读这一篇</b><i>⌄</i></summary>
+    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。</p>
+    <div className="compass-grid">{items.map((item) => <section className={`compass-card ${item.className}`} key={item.title}><h3>{item.title}</h3><small>{item.subtitle}</small><ul>{item.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>)}</div>
+  </details>;
 }
 
 function Practice({ article, answers, onAnswer, onFinish, onBack }: { article: Article; answers: Record<number, number>; onAnswer: (q: number, answer: number) => void; onFinish: () => void; onBack: () => void }) {
