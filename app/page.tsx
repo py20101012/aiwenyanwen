@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { articles, type Article, type WordNote } from "@/lib/content";
 
 type View = "library" | "reading" | "practice" | "result";
@@ -14,6 +14,10 @@ export default function Home() {
   const [evidenceChecked, setEvidenceChecked] = useState(false);
   const [transferAnswer, setTransferAnswer] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [view]);
 
   const chooseArticle = (next: Article) => {
     setArticle(next);
@@ -120,6 +124,24 @@ function MicroGate() {
 function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
   article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
 }) {
+  const hintRef = useRef<HTMLElement>(null);
+  const lastTermRef = useRef<HTMLButtonElement | null>(null);
+  const focusReadingTarget = (target: HTMLElement | null) => {
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      block: "start",
+    });
+  };
+  const selectTerm = (note: WordNote, target: HTMLButtonElement) => {
+    lastTermRef.current = target;
+    onSelect(note);
+    // 狭窄屏幕的提示位于文章下方，点词后直接定位，避免找不到线索。
+    if (window.matchMedia("(max-width: 960px)").matches) {
+      requestAnimationFrame(() => focusReadingTarget(hintRef.current));
+    }
+  };
   const promptNames = ["", "第一层 · 看结构和位置", "第二层 · 看前后句", "第三层 · 放回全文主题"];
   const evidencePass = selectedNote ? evidenceSelected.length === selectedNote.evidenceAnswer.length && selectedNote.evidenceAnswer.every((index) => evidenceSelected.includes(index)) : false;
   return <section className="reading-page content-wrap">
@@ -131,14 +153,15 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
         <h1>{article.title}</h1><p className="source">{article.author}</p>
         <div className="classical-text">{article.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph.map((segment, segmentIndex) => {
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
-          return note ? <button key={segmentIndex} className="term" onClick={() => onSelect(note)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
+          return note ? <button key={segmentIndex} className="term" aria-controls="word-hints" aria-pressed={selectedNote?.id === note.id} onClick={(event) => selectTerm(note, event.currentTarget)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
         <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 金色字词不会马上告诉你答案；先找线索，再收进证据匣。</p></div>
         <ReadingCompass article={article} />
         <YinYangTrail article={article} key={article.id} />
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
       </article>
-      <aside className="hint-card" aria-live="polite">
+      <aside id="word-hints" ref={hintRef} tabIndex={-1} className="hint-card" aria-label="字词语境提示" aria-live="polite">
+        {selectedNote && <button className="return-to-text" onClick={() => focusReadingTarget(lastTermRef.current)}>↑ 回到原文字词</button>}
         {selectedNote ? <>
           <div className="hint-head"><div><span>正在推理</span><h2>“{selectedNote.term}”</h2></div><span className={`tag ${selectedNote.category === "积累" ? "memory" : "reason"}`}>{selectedNote.category}</span></div>
           <div className="context-rail" aria-label="语境推理进度"><span className={hintLevel >= 1 ? "lit" : ""}>结构</span><i /><span className={hintLevel >= 2 ? "lit" : ""}>句间</span><i /><span className={hintLevel >= 3 ? "lit" : ""}>篇章</span></div>
@@ -218,4 +241,3 @@ function Result({ article, correct, onAgain, onLibrary }: { article: Article; co
     <div className="result-actions"><button className="outline-button" onClick={onAgain}>再读一遍</button><button className="primary-button" onClick={onLibrary}>选择下一篇 <span>→</span></button></div>
   </section>;
 }
-
