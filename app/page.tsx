@@ -10,12 +10,18 @@ export default function Home() {
   const [article, setArticle] = useState<Article>(articles[0]);
   const [selectedNote, setSelectedNote] = useState<WordNote | null>(null);
   const [hintLevel, setHintLevel] = useState(0);
+  const [evidenceSelected, setEvidenceSelected] = useState<number[]>([]);
+  const [evidenceChecked, setEvidenceChecked] = useState(false);
+  const [transferAnswer, setTransferAnswer] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
 
   const chooseArticle = (next: Article) => {
     setArticle(next);
     setSelectedNote(null);
     setHintLevel(0);
+    setEvidenceSelected([]);
+    setEvidenceChecked(false);
+    setTransferAnswer(null);
     setAnswers({});
     setView("reading");
   };
@@ -40,8 +46,14 @@ export default function Home() {
           article={article}
           selectedNote={selectedNote}
           hintLevel={hintLevel}
-          onSelect={(note) => { setSelectedNote(note); setHintLevel(0); }}
+          onSelect={(note) => { setSelectedNote(note); setHintLevel(0); setEvidenceSelected([]); setEvidenceChecked(false); setTransferAnswer(null); }}
           onHint={() => setHintLevel((level) => Math.min(level + 1, 3))}
+          evidenceSelected={evidenceSelected}
+          evidenceChecked={evidenceChecked}
+          transferAnswer={transferAnswer}
+          onToggleEvidence={(index) => { setEvidenceChecked(false); setEvidenceSelected((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); }}
+          onCheckEvidence={() => setEvidenceChecked(true)}
+          onTransferAnswer={setTransferAnswer}
           onPractice={() => { setSelectedNote(null); setView("practice"); }}
           onBack={() => setView("library")}
         />
@@ -63,47 +75,56 @@ export default function Home() {
 function Library({ onSelect }: { onSelect: (article: Article) => void }) {
   return <>
     <section className="hero">
-      <p className="eyebrow">从语境开始，而不是从答案开始</p>
-      <h1>读懂一篇文言文，<br /><em>从一个字开始。</em></h1>
-      <p className="hero-copy">选择一篇短文。遇到生字词时，先获得线索，再用上下文自己推断意思。</p>
-      <div className="rule"><span>今日学习路径</span><b>读全文</b><i>→</i><b>点字词</b><i>→</i><b>做小练习</b></div>
+      <p className="eyebrow">初级 · 墨境寻光</p>
+      <h1>跟着原文的线索，<br /><em>把古文读成一个故事。</em></h1>
+      <p className="hero-copy">每一篇都是一段小小旅程：先读故事，再点亮词句，最后用证据完成一枚墨印。</p>
+      <div className="rule"><span>今日寻光路径</span><b>读原文</b><i>→</i><b>找线索</b><i>→</i><b>收证据</b><i>→</i><b>过迁移关</b></div>
     </section>
     <section className="content-wrap library">
-      <div className="section-heading"><div><p className="eyebrow">L1 初级文章</p><h2>今天读哪一篇？</h2></div><span>3 篇 · 每篇 6–10 分钟</span></div>
+      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>3 篇 · 均来自「初级」资料</span></div>
       <div className="article-grid">
         {articles.map((article, index) => <button className="article-card" key={article.id} onClick={() => onSelect(article)}>
           <span className="article-no">0{index + 1}</span><span className="card-arrow">↗</span>
-          <p>{article.theme}</p><h3>{article.title}</h3><small>{article.author}</small>
-          <div><span>{article.minutes} 分钟</span><span>2 个重点字词</span></div>
+          <p className="article-theme">{article.theme}</p><h3>{article.title}</h3><small>{article.author}</small><p className="card-mission">{article.mission}</p>
+          <div><span>{article.minutes} 分钟</span><span>{article.reward}</span></div>
         </button>)}
       </div>
     </section>
   </>;
 }
 
-function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPractice, onBack }: {
-  article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; onPractice: () => void; onBack: () => void;
+function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
+  article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
 }) {
   const promptNames = ["", "提示一 · 先看这句话", "提示二 · 再看上下句", "提示三 · 放回整篇文章"];
+  const evidencePass = selectedNote ? evidenceSelected.length === selectedNote.evidenceAnswer.length && selectedNote.evidenceAnswer.every((index) => evidenceSelected.includes(index)) : false;
   return <section className="reading-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 文章列表</button><span>阅读中 · 点击金色字词获取线索</span></div>
     <div className="progress"><span /><span /><span className="off" /></div>
     <div className="reader-layout">
       <article className="text-card">
-        <div className="article-meta"><span>L1 · {article.minutes}分钟</span><span>{article.theme}</span></div>
+        <div className="article-meta"><span>初级卷 · {article.minutes}分钟</span><span>{article.theme}</span></div>
         <h1>{article.title}</h1><p className="source">{article.author}</p>
         <div className="classical-text">{article.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph.map((segment, segmentIndex) => {
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
           return note ? <button key={segmentIndex} className="term" onClick={() => onSelect(note)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
-        <div className="reading-tip"><span>✦</span><p><b>试着先读完整篇。</b> 金色字词并不马上显示答案，它们会带你一步一步找线索。</p></div>
+        <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 金色字词不会马上告诉你答案；先找线索，再收进证据匣。</p></div>
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
       </article>
       <aside className="hint-card" aria-live="polite">
         {selectedNote ? <>
           <div className="hint-head"><div><span>正在推理</span><h2>“{selectedNote.term}”</h2></div><span className={`tag ${selectedNote.category === "积累" ? "memory" : "reason"}`}>{selectedNote.category}</span></div>
           {hintLevel === 0 ? <div className="hint-empty"><span>？</span><h3>先不要急着看答案</h3><p>点击下面的按钮，从这句话里找一个线索。</p></div> : <div className="clue"><p>{promptNames[hintLevel]}</p><h3>{selectedNote.prompts[hintLevel - 1]}</h3></div>}
-          {hintLevel < 3 ? <button className="outline-button" onClick={onHint}>{hintLevel === 0 ? "给我第一个提示" : "我还想再看看"} <span>→</span></button> : <div className="answer"><p>这时，它的意思是</p><strong>{selectedNote.finalMeaning}</strong><small>你是借助语境推出来的。</small></div>}
+          {hintLevel < 3 ? <button className="outline-button" onClick={onHint}>{hintLevel === 0 ? "领取第一个线索" : "继续寻找线索"} <span>→</span></button> : <>
+            <div className="answer"><p>你已找到释义</p><strong>{selectedNote.finalMeaning}</strong><small>接下来，用原文替你的判断作证。</small></div>
+            <div className="evidence-box"><p className="mission-label">证据匣 · 小任务</p><h3>{selectedNote.evidencePrompt}</h3>
+              {selectedNote.evidenceOptions.map((option, index) => <button key={option} onClick={() => onToggleEvidence(index)} className={evidenceSelected.includes(index) ? "evidence-choice chosen" : "evidence-choice"}><i>{evidenceSelected.includes(index) ? "✓" : "＋"}</i>{option}</button>)}
+              <button className="evidence-check" disabled={!evidenceSelected.length} onClick={onCheckEvidence}>核对我的证据</button>
+              {evidenceChecked && <p className={evidencePass ? "evidence-feedback pass" : "evidence-feedback retry"}>{evidencePass ? "证据成立！你的判断有原文支持。" : "再看看：你要找的是直接支持这个词义的原文线索。"}</p>}
+            </div>
+            {evidenceChecked && evidencePass && <div className="transfer-box"><p className="mission-label">举一反三 · 迁移关</p><blockquote>{selectedNote.transfer.text}</blockquote><h3>{selectedNote.transfer.question}</h3>{selectedNote.transfer.options.map((option, index) => <button className={transferAnswer === index ? "transfer-choice selected" : "transfer-choice"} key={option} onClick={() => onTransferAnswer(index)}><span>{String.fromCharCode(65 + index)}</span>{option}</button>)}{transferAnswer !== null && <p className={transferAnswer === selectedNote.transfer.answer ? "evidence-feedback pass" : "evidence-feedback retry"}>{transferAnswer === selectedNote.transfer.answer ? `答对了：${selectedNote.transfer.reason}` : "先回到这句话的前后线索，再试一次。"}</p>}</div>}
+          </>}
         </> : <div className="hint-empty idle"><span>◌</span><h3>点击文中的金色字词</h3><p>我们会从句子、上下文和全文，陪你一起找到意思。</p></div>}
       </aside>
     </div>
