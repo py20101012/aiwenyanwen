@@ -81,6 +81,7 @@ function Library({ onSelect }: { onSelect: (article: Article) => void }) {
       <div className="rule"><span>今日寻光路径</span><b>读原文</b><i>→</i><b>找线索</b><i>→</i><b>收证据</b><i>→</i><b>过迁移关</b></div>
     </section>
     <section className="content-wrap library">
+      <MicroGate />
       <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>{articles.length} 篇 · 均来自「初级」资料</span></div>
       <div className="article-grid">
         {articles.map((article, index) => <button className="article-card" key={article.id} onClick={() => onSelect(article)}>
@@ -93,10 +94,33 @@ function Library({ onSelect }: { onSelect: (article: Article) => void }) {
   </>;
 }
 
+function MicroGate() {
+  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const gates = [
+    { length: "四字", title: "看见画面", text: "汝前行，我后行。", question: "“行”最接近什么？", options: ["走", "说", "看"], answer: 0, cue: "“前”“后”把两个人走路的画面排出来了。" },
+    { length: "八字", title: "发现对应", text: "日则有日，夜则有月。", question: "白天与夜晚分别对应什么？", options: ["日与月", "月与星", "风与雨"], answer: 0, cue: "句子左右位置相对，结构本身就是线索。" },
+    { length: "十六字", title: "放回语境", text: "兔走触株，折颈而死。", question: "“走”在这里更可能表示？", options: ["跑", "离开", "行走"], answer: 0, cue: "兔子撞到树桩才会折断脖子，动作必须是快速奔跑。" },
+  ];
+  const gate = gates[step];
+  const right = picked === gate.answer;
+  const advance = () => { setPicked(null); setStep((value) => Math.min(value + 1, gates.length - 1)); };
+
+  return <section className="micro-gate">
+    <div className="micro-copy"><p className="eyebrow">先热热身 · 4 / 8 / 16 字微关</p><h2>先用一句话，<em>练出找线索的眼睛。</em></h2><p>初级不急着读长篇。每一关只多一点信息，学会用已知推未知。</p></div>
+    <div className="micro-play" key={step}>
+      <div className="micro-steps">{gates.map((item, index) => <span key={item.length} className={index === step ? "active" : index < step ? "done" : ""}><b>{index < step ? "✓" : `0${index + 1}`}</b>{item.length}</span>)}</div>
+      <p className="micro-label">{gate.length}关 · {gate.title}</p><blockquote>{gate.text}</blockquote><h3>{gate.question}</h3>
+      <div className="micro-options">{gate.options.map((option, index) => <button key={option} onClick={() => setPicked(index)} className={picked === index ? "selected" : ""}>{String.fromCharCode(65 + index)}. {option}</button>)}</div>
+      {picked !== null && <div className={right ? "micro-feedback pass" : "micro-feedback retry"}><b>{right ? "找对了" : "再看一眼"}</b><span>{right ? gate.cue : "先别查答案，想一想这句话描写的画面。"}</span>{right && step < gates.length - 1 && <button onClick={advance}>下一关 →</button>}{right && step === gates.length - 1 && <em>三关完成，去读完整故事吧。</em>}</div>}
+    </div>
+  </section>;
+}
+
 function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
   article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
 }) {
-  const promptNames = ["", "提示一 · 先看这句话", "提示二 · 再看上下句", "提示三 · 放回整篇文章"];
+  const promptNames = ["", "第一层 · 看结构和位置", "第二层 · 看前后句", "第三层 · 放回全文主题"];
   const evidencePass = selectedNote ? evidenceSelected.length === selectedNote.evidenceAnswer.length && selectedNote.evidenceAnswer.every((index) => evidenceSelected.includes(index)) : false;
   return <section className="reading-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 文章列表</button><span>阅读中 · 点击金色字词获取线索</span></div>
@@ -111,12 +135,14 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
         })}</p>)}</div>
         <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 金色字词不会马上告诉你答案；先找线索，再收进证据匣。</p></div>
         <ReadingCompass article={article} />
+        <YinYangTrail article={article} key={article.id} />
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
       </article>
       <aside className="hint-card" aria-live="polite">
         {selectedNote ? <>
           <div className="hint-head"><div><span>正在推理</span><h2>“{selectedNote.term}”</h2></div><span className={`tag ${selectedNote.category === "积累" ? "memory" : "reason"}`}>{selectedNote.category}</span></div>
-          {hintLevel === 0 ? <div className="hint-empty"><span>？</span><h3>先不要急着看答案</h3><p>点击下面的按钮，从这句话里找一个线索。</p></div> : <div className="clue"><p>{promptNames[hintLevel]}</p><h3>{selectedNote.prompts[hintLevel - 1]}</h3></div>}
+          <div className="context-rail" aria-label="语境推理进度"><span className={hintLevel >= 1 ? "lit" : ""}>结构</span><i /><span className={hintLevel >= 2 ? "lit" : ""}>句间</span><i /><span className={hintLevel >= 3 ? "lit" : ""}>篇章</span></div>
+          {hintLevel === 0 ? <div className="hint-empty"><span>？</span><h3>先不要急着看答案</h3><p>先从结构开始：字词的位置、对应和动作，常常会告诉你方向。</p></div> : <div className="clue"><p>{promptNames[hintLevel]}</p><h3>{selectedNote.prompts[hintLevel - 1]}</h3></div>}
           {hintLevel < 3 ? <button className="outline-button" onClick={onHint}>{hintLevel === 0 ? "领取第一个线索" : "继续寻找线索"} <span>→</span></button> : <>
             <div className="answer"><p>你已找到释义</p><strong>{selectedNote.finalMeaning}</strong><small>接下来，用原文替你的判断作证。</small></div>
             <div className="evidence-box"><p className="mission-label">证据匣 · 小任务</p><h3>{selectedNote.evidencePrompt}</h3>
@@ -128,6 +154,24 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
           </>}
         </> : <div className="hint-empty idle"><span>◌</span><h3>点击文中的金色字词</h3><p>我们会从句子、上下文和全文，陪你一起找到意思。</p></div>}
       </aside>
+    </div>
+  </section>;
+}
+
+function YinYangTrail({ article }: { article: Article }) {
+  const [facts, setFacts] = useState<number[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [conclusion, setConclusion] = useState<number | null>(null);
+  const factReady = facts.length > 0;
+  const insightOptions = [article.compass.yin[0], "这篇只是在记录一件普通小事", "只要记住每个字的意思就够了"];
+  const toggle = (index: number) => { setChecked(false); setFacts((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); };
+  return <section className="yin-yang-trail">
+    <div className="trail-heading"><div><p className="eyebrow">证据推理 · 阴阳一线</p><h2>先看见“阳”，再说出“阴”</h2></div><span>事实 ≠ 结论</span></div>
+    <p className="trail-intro">“阳”是原文里看得见的事；“阴”是你根据这些事推出来的人物、情感或道理。两者不能混在一起。</p>
+    <div className="trail-grid">
+      <div className="trail-side yang-side"><p><b>阳</b> 原文事实</p><h3>哪些事在文中真的发生了？</h3>{article.compass.yang.map((fact, index) => <button key={fact} onClick={() => toggle(index)} className={facts.includes(index) ? "fact-choice chosen" : "fact-choice"}><i>{facts.includes(index) ? "✓" : "＋"}</i>{fact}</button>)}<button className="fact-check" disabled={!factReady} onClick={() => setChecked(true)}>我选好了</button></div>
+      <div className="trail-arrow" aria-hidden="true"><span>证据</span>→<span>推理</span></div>
+      <div className="trail-side yin-side"><p><b>阴</b> 深层理解</p><h3>这些事实更支持哪一种理解？</h3>{checked ? <>{insightOptions.map((item, index) => <button key={item} onClick={() => setConclusion(index)} className={conclusion === index ? "insight-choice selected" : "insight-choice"}><i>{String.fromCharCode(65 + index)}</i>{item}</button>)}{conclusion !== null && <div className={conclusion === 0 ? "insight-feedback pass" : "insight-feedback retry"}>{conclusion === 0 ? `推理成立：${article.compass.yang.slice(0, 2).join("、")}，所以${article.compass.yin[0]}。` : "这个判断没有被原文事实充分支持。再回到左侧，看看人物做了什么。"}</div>}</> : <div className="yin-empty">先从左侧收集至少一条原文事实，再来作判断。</div>}</div>
     </div>
   </section>;
 }
