@@ -32,11 +32,17 @@ npm run dev
 3. 按 `articles → article_paragraphs → word_notes → practice_questions` 导入内容。
 4. 生产版本接入 Supabase Auth 后，为 `learning_sessions` 与 `session_answers` 添加基于 `auth.uid()` 的读写策略。
 
-## Vercel 部署
+## 海外与国内部署
 
 1. 将本仓库导入 Vercel，框架选择 Next.js（通常会自动识别）。
 2. Build Command 使用 `npm run build`，无需额外环境变量即可发布演示版。
 3. 若接入 Supabase，在 Vercel 的 Environment Variables 中添加 `NEXT_PUBLIC_SUPABASE_URL` 和 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，然后重新部署。
+
+### 国内访问：Gitee Pages 或腾讯云静态网站
+
+项目已启用静态导出。执行 `npm run build` 后会生成 `out/` 文件夹；将其中的全部文件上传到 Gitee Pages、腾讯云静态网站托管或阿里云 OSS 即可访问，不依赖 Vercel。
+
+Gitee Pages 的最简流程：将仓库镜像到 Gitee，在仓库的 **服务 → Gitee Pages** 中选择部署目录 `out`。若平台不负责构建，先在本地或云构建中执行 `npm run build`，再上传 `out/` 内容。
 
 ## 后续最需要补的材料
 
