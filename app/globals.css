@@ -24,7 +24,10 @@ main .article-card div span:last-child { color: #a87932; }
 .evidence-feedback { margin: 9px 0 0; padding: 8px; font: 12px/1.55 system-ui, sans-serif; }.evidence-feedback.pass { color: #28604d; background: #e1efe1; }.evidence-feedback.retry { color: #895b28; background: #fbecd4; }
 .transfer-box { border-style: solid; border-color: #d8e0ce; background: #f6faf2; }.transfer-box blockquote { margin: 10px 0; padding: 8px 10px; border-left: 3px solid #98b28f; background: white; color: #365447; font-size: 14px; line-height: 1.7; }
 * { box-sizing: border-box; }
-body { margin: 0; color: var(--ink); background: var(--paper); font-family: "Noto Serif SC", "Songti SC", SimSun, serif; }
+body { margin: 0; color: var(--ink); background: var(--paper); font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; }
+main h1, main h2, main h3, .brand, .classical-text, .text-card, .result-page h1 { font-family: "STKaiti", "KaiTi", "Kaiti SC", "FangSong", "Noto Serif SC", serif; }
+main h1, main h2, main h3 { font-weight: 700; }
+.classical-text { font-weight: 500; text-rendering: optimizeLegibility; }
 button { font: inherit; cursor: pointer; }
 .site-header { width: min(1160px, calc(100% - 40px)); height: 84px; margin: auto; display: flex; align-items: center; justify-content: space-between; }
 .brand { border: 0; background: none; color: var(--ink); font-size: 21px; font-weight: 700; letter-spacing: .08em; display: flex; align-items: center; gap: 10px; }
