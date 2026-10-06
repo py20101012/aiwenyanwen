@@ -77,5 +77,81 @@ export const articles: Article[] = [
       { question: "欧阳修的读书方式最能体现什么？", options: ["勤奋坚持，主动克服困难", "只依赖家里的书", "害怕写文章"], correctIndex: 0, explanation: "他借书、抄书，甚至昼夜忘记睡觉和吃饭。" },
     ],
   },
+  {
+    id: "guanning", title: "管宁割席", author: "《世说新语·德行》", minutes: 7, theme: "一席之辨",
+    summary: "管宁和华歆一同读书，却在两件小事中显出不同的志趣。", mission: "沿着两人的行动线索，判断管宁为何割席。", reward: "拾得「择友」墨印",
+    paragraphs: [
+      [{ text: "管宁、华歆共园中锄菜。见地有片金，管挥锄与瓦石不异，华捉而掷去之。" }],
+      [{ text: "又尝同席读书，有乘轩冕过门者，宁读书如故，歆" }, { text: "废", noteId: "fei" }, { text: "书出观。" }],
+      [{ text: "宁割席分坐，曰：“子非吾友也。”" }],
+    ],
+    notes: [{ id: "fei", term: "废", category: "积累", finalMeaning: "放下", prompts: ["先看它后面跟着“书”：华歆本来正在读书。", "后面是“出观”，说明他停止读书，出去看热闹。", "把动作连起来：“废书出观”就是放下书本出去观看。"], evidencePrompt: "哪一处最直接说明华歆不再读书？", evidenceOptions: ["出观", "乘轩冕过门者", "宁读书如故"], evidenceAnswer: [0], transfer: { text: "废卷而起，迎客于门。", question: "“废卷”表示什么？", options: ["放下书卷", "弄坏书卷", "写完书卷"], answer: 0, reason: "后面“而起”说明先停止了读书动作。" } }],
+    questions: [
+      { question: "华歆“废书出观”是在做什么？", options: ["放下书本去看热闹", "认真继续读书", "去种菜"], correctIndex: 0, explanation: "“废书”是放下书本，“出观”是出去观看。" },
+      { question: "管宁为什么割席？", options: ["华歆不是志趣相投的朋友", "席子太小", "他不想读书"], correctIndex: 0, explanation: "华歆面对金子和车马都容易分心，和管宁志趣不同。" },
+      { question: "故事告诉我们交友要？", options: ["选择志同道合的朋友", "只看衣服贵不贵", "永远不看车马"], correctIndex: 0, explanation: "管宁用割席表明，他重视朋友是否有共同的志趣。" },
+    ],
+  },
+  {
+    id: "wangmei", title: "望梅止渴", author: "《世说新语·假谲》", minutes: 6, theme: "行军的梅林",
+    summary: "曹操用一片想象中的梅林，暂时鼓起了口渴士兵的精神。", mission: "找出一句话如何改变了一队人的行动。", reward: "拾得「联想」墨印",
+    paragraphs: [
+      [{ text: "魏武行役，失汲道，军皆渴。乃令曰：“前有大梅林，饶子，甘酸，可以解渴。”" }],
+      [{ text: "士卒" }, { text: "闻", noteId: "wen" }, { text: "之，口皆出水。乘此得及前源。" }],
+    ],
+    notes: [{ id: "wen", term: "闻", category: "积累", finalMeaning: "听到", prompts: ["看它后面跟着“之”：士卒得到的是曹操刚才说的话。", "后面“口皆出水”是听到梅子酸甜后产生的反应。", "所以“士卒闻之”是士兵听到这番话。"], evidencePrompt: "哪一处显示士卒接收到了曹操的话？", evidenceOptions: ["口皆出水", "军皆渴", "前有大梅林"], evidenceAnswer: [0], transfer: { text: "闻鼓声，众皆整队。", question: "“闻鼓声”最合适的意思是？", options: ["听到鼓声", "看见鼓声", "制作鼓声"], answer: 0, reason: "“整队”是听到号令后的反应。" } }],
+    questions: [
+      { question: "士卒“口皆出水”的原因是？", options: ["想到梅子酸甜可以解渴", "已经喝到水", "遇见了大雨"], correctIndex: 0, explanation: "曹操提到甘酸的梅子，激起了士卒对酸味的联想。" },
+      { question: "曹操的办法好在哪里？", options: ["巧用联想鼓舞士卒", "真的变出梅子", "让大家停止赶路"], correctIndex: 0, explanation: "这是一种暂时缓解口渴、鼓励继续前进的办法。" },
+      { question: "“前源”指什么？", options: ["前方的水源", "一棵梅树", "士卒的家"], correctIndex: 0, explanation: "故事开头说他们迷失了取水的道路，最后到达前方水源。" },
+    ],
+  },
+  {
+    id: "wuqi", title: "吴起守信", author: "《吕氏春秋》", minutes: 6, theme: "一顿约饭",
+    summary: "朋友失约未到，吴起仍不吃饭等待，直到第二天朋友到来。", mission: "追踪“约定”如何变成一个人的选择。", reward: "拾得「守信」墨印",
+    paragraphs: [
+      [{ text: "吴起出，遇故人，而止之食。故人曰：“诺，" }, { text: "期", noteId: "qi" }, { text: "返而食。”吴子曰：“待公而食。”" }],
+      [{ text: "故人至暮不来，起不食待之。明日早，令人求故人。故人来，方与之食。" }],
+    ],
+    notes: [{ id: "qi", term: "期", category: "积累", finalMeaning: "约定", prompts: ["看后面“返而食”：朋友答应回来一起吃饭。", "再看吴起的行动：他一直等到朋友来，说明两人有约。", "因此“期返而食”是约定返回后一起吃饭。"], evidencePrompt: "哪一处最能证明吴起认真对待这个约定？", evidenceOptions: ["起不食待之", "吴起出", "明日早"], evidenceAnswer: [0], transfer: { text: "与友期于桥，日暮犹待。", question: "“期于桥”是什么意思？", options: ["约在桥边见面", "路过桥边", "修理桥梁"], answer: 0, reason: "“日暮犹待”表明这是一个约定的见面地点。" } }],
+    questions: [
+      { question: "“期返而食”中的“期”是？", options: ["约定", "日期", "期待"], correctIndex: 0, explanation: "朋友答应返回后一起吃饭，是两人的约定。" },
+      { question: "吴起如何对待和朋友的约定？", options: ["一直不吃饭等待朋友", "马上自己吃完", "忘记了约定"], correctIndex: 0, explanation: "朋友到晚上还没来，吴起仍然不吃饭等待。" },
+      { question: "故事给人的启发是？", options: ["做人要信守承诺", "吃饭必须很晚", "朋友不能外出"], correctIndex: 0, explanation: "吴起用行动体现了守信用。" },
+    ],
+  },
+  {
+    id: "chenyuanfang", title: "陈太丘与友期行", author: "《世说新语·方正》", minutes: 8, theme: "门前的约定",
+    summary: "朋友失约又责怪陈太丘，七岁的元方用“信”和“礼”作出回应。", mission: "在一场对话中，找出元方判断是非的两条依据。", reward: "拾得「知礼」墨印",
+    paragraphs: [
+      [{ text: "陈太丘与友期行。期日中，过中不至，太丘舍" }, { text: "去", noteId: "qu" }, { text: "，去后乃至。" }],
+      [{ text: "元方时年七岁，门外戏。客问元方：“尊君在不？”答曰：“待君久不至，已去。”" }],
+      [{ text: "友人便怒曰：“非人哉！与人期行，相委而去。”元方曰：“君与家君期日中。日中不至，则是无信；对子骂父，则是无礼。”" }],
+    ],
+    notes: [{ id: "qu", term: "去", category: "积累", finalMeaning: "离开", prompts: ["看“过中不至”：朋友超过正午仍未到。", "后面说“去后乃至”，说明陈太丘已不在原地。", "前后形成先后：陈太丘离开后，朋友才到。"], evidencePrompt: "哪一处最能印证“去”是离开？", evidenceOptions: ["去后乃至", "期日中", "元方时年七岁"], evidenceAnswer: [0], transfer: { text: "客至，主人已去。", question: "这里“去”是什么意思？", options: ["离开", "前往", "距离"], answer: 0, reason: "客人到达时主人已经不在，说明他离开了。" } }],
+    questions: [
+      { question: "陈太丘为什么先离开？", options: ["朋友过了约定时间还没到", "他不想见朋友", "元方叫他回家"], correctIndex: 0, explanation: "两人约在正午见面，过了正午朋友仍未到。" },
+      { question: "元方指出朋友哪两点不对？", options: ["无信、无礼", "太慢、太饿", "不会读书、不会说话"], correctIndex: 0, explanation: "失约是不守信，骂父亲是不懂礼。" },
+      { question: "元方是一个怎样的孩子？", options: ["聪慧善辩、懂礼识信", "胆小怕事", "不关心约定"], correctIndex: 0, explanation: "他能清楚地指出朋友失信无礼的地方。" },
+    ],
+  },
+  {
+    id: "jichang", title: "纪昌学射", author: "《列子·汤问》节选", minutes: 7, theme: "不眨眼的练习",
+    summary: "纪昌想学射箭，老师先要求他练好最基础的“不瞬”。", mission: "破解箭术第一关：真正先要练的是什么？", reward: "拾得「基本功」墨印",
+    paragraphs: [
+      [{ text: "甘蝇，古之" }, { text: "善", noteId: "shan" }, { text: "射者，彀弓而兽伏鸟下。弟子名飞卫，学射于甘蝇，而巧过其师。" }],
+      [{ text: "纪昌者，又学射于飞卫。飞卫曰：“尔先学不" }, { text: "瞬", noteId: "shun" }, { text: "，而后可言射矣。”" }],
+      [{ text: "纪昌归，偃卧其妻之机下，以目承牵挺。二年之后，虽锥末倒眦，而不瞬也。" }],
+    ],
+    notes: [
+      { id: "shan", term: "善", category: "积累", finalMeaning: "擅长", prompts: ["看“善”后面跟着“射”：这是在评价甘蝇的本领。", "后面写他拉满弓，野兽伏下、飞鸟落下，表现箭术高明。", "因此“善射”就是擅长射箭。"], evidencePrompt: "哪一处行动最能证明甘蝇箭术高明？", evidenceOptions: ["彀弓而兽伏鸟下", "弟子名飞卫", "纪昌归"], evidenceAnswer: [0], transfer: { text: "伯牙善鼓琴，子期善听。", question: "这里两个“善”各表示什么？", options: ["擅长", "善良", "好看"], answer: 0, reason: "后面分别写弹琴和听琴的本领。" } },
+      { id: "shun", term: "瞬", category: "推理", finalMeaning: "眨眼", prompts: ["飞卫说“先学不瞬”，这里是在训练眼睛。", "纪昌练习时用眼睛承受织布机的牵挺，两年后锥尖靠近眼眶也不动。", "整段都写眼睛的反应，所以“瞬”是眨眼。"], evidencePrompt: "哪一处最直接写出纪昌练习眼睛？", evidenceOptions: ["以目承牵挺", "彀弓而兽伏鸟下", "学射于甘蝇"], evidenceAnswer: [0], transfer: { text: "风沙扑面，行者不瞬。", question: "“不瞬”最接近哪种状态？", options: ["不眨眼", "不说话", "不走路"], answer: 0, reason: "风沙扑面时仍保持眼睛不眨。" } },
+    ],
+    questions: [
+      { question: "“古之善射者”中“善”表示？", options: ["擅长", "善良", "好"], correctIndex: 0, explanation: "“善射”是擅长射箭。" },
+      { question: "飞卫要求纪昌最先练什么？", options: ["不眨眼", "拉满弓", "追赶鸟兽"], correctIndex: 0, explanation: "飞卫说“尔先学不瞬，而后可言射”。" },
+      { question: "故事强调学习本领要？", options: ["先练好基本功，勤学苦练", "只学最后一步", "害怕困难就放弃"], correctIndex: 0, explanation: "纪昌花两年练不眨眼，体现基本功的重要。" },
+    ],
+  },
 ];
 
