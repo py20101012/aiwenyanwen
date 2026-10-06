@@ -81,7 +81,7 @@ function Library({ onSelect }: { onSelect: (article: Article) => void }) {
       <div className="rule"><span>今日寻光路径</span><b>读原文</b><i>→</i><b>找线索</b><i>→</i><b>收证据</b><i>→</i><b>过迁移关</b></div>
     </section>
     <section className="content-wrap library">
-      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>3 篇 · 均来自「初级」资料</span></div>
+      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>{articles.length} 篇 · 均来自「初级」资料</span></div>
       <div className="article-grid">
         {articles.map((article, index) => <button className="article-card" key={article.id} onClick={() => onSelect(article)}>
           <span className="article-no">0{index + 1}</span><span className="card-arrow">↗</span>
