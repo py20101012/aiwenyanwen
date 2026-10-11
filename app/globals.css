@@ -86,3 +86,14 @@ button { font: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* 与桌面卡片同等优先级，避免小屏幕保留过大的留白。 */
+@media (max-width: 760px) {
+  main .article-card { min-height: 210px; }
+  main .article-card .article-theme { margin-top: 25px; }
+}
+@media (max-width: 480px) {
+  main .article-card { min-height: 0; }
+  main .article-card .card-mission { margin-top: 12px; }
+}
+
