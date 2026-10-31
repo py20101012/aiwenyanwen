@@ -254,7 +254,7 @@ function Result({ article, correct, onAgain, onLibrary }: { article: Article; co
     <div className="score"><strong>{correct}<small> / {article.questions.length}</small></strong><span>练习正确</span></div>
     <div className="learning-grid">
       <section className="learning-card"><span className="icon memory-icon">积</span><p>今天需要积累的</p><h2>这些词值得记住</h2>{memory.map((note) => <div className="word-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span></div>)}</section>
-      <section className="learning-card"><span className="icon reason-icon">悟</span><p>今天学会推理的</p><h2>这些词要放进语境</h2>{reason.map((note) => <div className="word-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span></div>)}<small>下次遇到它，先看前后句，再判断意思。</small></section>
+      <section className="learning-card"><span className="icon reason-icon">悟</span><p>今天学会推理的</p><h2>这些词要放进语境</h2>{reason.map((note) => <div className="word-row wrap-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span><small className="other-context">换一个语境：{note.transfer.text}</small></div>)}<small>下次遇到它，先看前后句，再判断意思。</small></section>
     </div>
     <div className="result-actions"><button className="outline-button" onClick={onAgain}>再读一遍</button><button className="primary-button" onClick={onLibrary}>选择下一篇 <span>→</span></button></div>
   </section>;
