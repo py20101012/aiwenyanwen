@@ -149,7 +149,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLev
       requestAnimationFrame(() => focusReadingTarget(hintRef.current));
     }
   };
-  const promptNames = ["", "第一层 · 看结构和位置", "第二层 · 看前后句", "第三层 · 放回全文主题"];
+  const promptNames = ["", "第一层 · 结构推断 · 看结构和位置", "第二层 · 语境推断 · 看前后句", "第三层 · 语境推断 · 放回全篇"];
   const stuckOptions = ["这个词和前后怎么对应？", "这句话读不通", "不知道整篇在说什么"];
   const evidencePass = selectedNote ? evidenceSelected.length === selectedNote.evidenceAnswer.length && selectedNote.evidenceAnswer.every((index) => evidenceSelected.includes(index)) : false;
   return <section className="reading-page content-wrap">
@@ -163,7 +163,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLev
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
           return note ? <button key={segmentIndex} className="term" aria-controls="word-hints" aria-pressed={selectedNote?.id === note.id} onClick={(event) => selectTerm(note, event.currentTarget)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
-        <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 有不认识的字可以先跳过，先把整句读通；金色字词不会马上告诉你答案，先找线索，再收进证据匣。</p></div>
+        <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 有不认识的字可以先跳过，先把整句读通；金色字词不会马上告诉你答案，先找线索，再收进证据匣。<em className="ladder">字不离词，词不离句，句不离段，段不离文。</em></p></div>
         <ReadingCompass article={article} />
         <YinYangTrail article={article} key={article.id} />
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
@@ -225,7 +225,7 @@ function ReadingCompass({ article }: { article: Article }) {
   ];
   return <details className="reading-compass" open>
     <summary><span>读法罗盘</span><b>用“四个方向”读这一篇</b><i>⌄</i></summary>
-    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。“不变量”指多数篇目里的常见用法，并非永远不变，遇到例外仍要回到语境。</p>
+    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。“不变量”指多数篇目里的常见用法，并非永远不变，遇到例外仍要回到语境。三层提示对应猜读法：结构推断（初级）→ 语境推断（进阶）；「文章时代背景结合法」属高阶，本 Demo 不涉及。</p>
     <div className="compass-grid">{items.map((item) => <section className={`compass-card ${item.className}`} key={item.title}><h3>{item.title}</h3><small>{item.subtitle}</small><ul>{item.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>)}</div>
   </details>;
 }
