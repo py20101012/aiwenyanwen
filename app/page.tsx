@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { articles, type Article, type WordNote } from "@/lib/content";
+import { orderOptions } from "@/lib/option-order";
 
 type View = "library" | "reading" | "practice" | "result";
 
@@ -30,9 +31,14 @@ export default function Home() {
     setView("reading");
   };
 
+  const orderedQuestions = useMemo(
+    () => article.questions.map((question, index) => orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`)),
+    [article],
+  );
+
   const correct = useMemo(
-    () => article.questions.filter((question, index) => answers[index] === question.correctIndex).length,
-    [answers, article.questions],
+    () => orderedQuestions.filter((question, index) => answers[index] === question.correctIndex).length,
+    [answers, orderedQuestions],
   );
 
   return (
@@ -86,7 +92,7 @@ function Library({ onSelect }: { onSelect: (article: Article) => void }) {
     </section>
     <section className="content-wrap library">
       <MicroGate />
-      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>{articles.length} 篇 · 均来自「初级」资料</span></div>
+      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>{articles.length} 篇 · 选自「初级」材料</span></div>
       <div className="article-grid">
         {articles.map((article, index) => <button className="article-card" key={article.id} onClick={() => onSelect(article)}>
           <span className="article-no">0{index + 1}</span><span className="card-arrow">↗</span>
@@ -102,19 +108,19 @@ function MicroGate() {
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const gates = [
-    { length: "四字", title: "看见画面", text: "汝前行，我后行。", question: "“行”最接近什么？", options: ["走", "说", "看"], answer: 0, cue: "“前”“后”把两个人走路的画面排出来了。" },
-    { length: "八字", title: "发现对应", text: "日则有日，夜则有月。", question: "白天与夜晚分别对应什么？", options: ["日与月", "月与星", "风与雨"], answer: 0, cue: "句子左右位置相对，结构本身就是线索。" },
-    { length: "十六字", title: "放回语境", text: "兔走触株，折颈而死。", question: "“走”在这里更可能表示？", options: ["跑", "离开", "行走"], answer: 0, cue: "兔子撞到树桩才会折断脖子，动作必须是快速奔跑。" },
+    { label: "看画面", title: "看见画面", text: "汝前行，我后行。", question: "“行”最接近什么？", options: ["走", "说", "看"], answer: 0, cue: "“前”“后”把两个人走路的画面排出来了。" },
+    { label: "找对应", title: "发现对应", text: "日则有日，夜则有月。", question: "白天与夜晚分别对应什么？", options: ["日与月", "月与星", "风与雨"], answer: 0, cue: "句子左右位置相对，结构本身就是线索。" },
+    { label: "放语境", title: "放回语境", text: "兔走触株，折颈而死。", question: "“走”在这里更可能表示？", options: ["跑", "离开", "行走"], answer: 0, cue: "兔子撞到树桩才会折断脖子，动作必须是快速奔跑。" },
   ];
   const gate = gates[step];
   const right = picked === gate.answer;
   const advance = () => { setPicked(null); setStep((value) => Math.min(value + 1, gates.length - 1)); };
 
   return <section className="micro-gate">
-    <div className="micro-copy"><p className="eyebrow">先热热身 · 4 / 8 / 16 字微关</p><h2>先用一句话，<em>练出找线索的眼睛。</em></h2><p>初级不急着读长篇。每一关只多一点信息，学会用已知推未知。</p></div>
+    <div className="micro-copy"><p className="eyebrow">先热热身 · 三关读法</p><h2>先用一句话，<em>练出找线索的眼睛。</em></h2><p>初级不急着读长篇。每一关只多一点信息，学会用已知推未知。</p></div>
     <div className="micro-play" key={step}>
-      <div className="micro-steps">{gates.map((item, index) => <span key={item.length} className={index === step ? "active" : index < step ? "done" : ""}><b>{index < step ? "✓" : `0${index + 1}`}</b>{item.length}</span>)}</div>
-      <p className="micro-label">{gate.length}关 · {gate.title}</p><blockquote>{gate.text}</blockquote><h3>{gate.question}</h3>
+      <div className="micro-steps">{gates.map((item, index) => <span key={item.label} className={index === step ? "active" : index < step ? "done" : ""}><b>{index < step ? "✓" : `0${index + 1}`}</b>{item.label}</span>)}</div>
+      <p className="micro-label">第{step + 1}关 · {gate.title}</p><blockquote>{gate.text}</blockquote><h3>{gate.question}</h3>
       <div className="micro-options">{gate.options.map((option, index) => <button key={option} onClick={() => setPicked(index)} className={picked === index ? "selected" : ""}>{String.fromCharCode(65 + index)}. {option}</button>)}</div>
       {picked !== null && <div className={right ? "micro-feedback pass" : "micro-feedback retry"}><b>{right ? "找对了" : "再看一眼"}</b><span>{right ? gate.cue : "先别查答案，想一想这句话描写的画面。"}</span>{right && step < gates.length - 1 && <button onClick={advance}>下一关 →</button>}{right && step === gates.length - 1 && <em>三关完成，去读完整故事吧。</em>}</div>}
     </div>
@@ -186,7 +192,15 @@ function YinYangTrail({ article }: { article: Article }) {
   const [checked, setChecked] = useState(false);
   const [conclusion, setConclusion] = useState<number | null>(null);
   const factReady = facts.length > 0;
-  const insightOptions = [article.compass.yin[0], "这篇只是在记录一件普通小事", "只要记住每个字的意思就够了"];
+  // 正确答案按篇目轮换位置，避免“阴”的正确项永远在第一项。
+  const insight = useMemo(() => {
+    const decoys = ["这篇只是在记录一件普通小事", "只要记住每个字的意思就够了"];
+    const rotation = Math.max(0, articles.findIndex((item) => item.id === article.id)) % 3;
+    const options = [...decoys];
+    options.splice(rotation, 0, article.compass.yin[0]);
+    return { options, correctIndex: rotation };
+  }, [article]);
+  const chosenFacts = [...facts].sort((left, right) => left - right).map((index) => article.compass.yang[index]);
   const toggle = (index: number) => { setChecked(false); setFacts((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); };
   return <section className="yin-yang-trail">
     <div className="trail-heading"><div><p className="eyebrow">证据推理 · 阴阳一线</p><h2>先看见“阳”，再说出“阴”</h2></div><span>事实 ≠ 结论</span></div>
@@ -194,35 +208,39 @@ function YinYangTrail({ article }: { article: Article }) {
     <div className="trail-grid">
       <div className="trail-side yang-side"><p><b>阳</b> 原文事实</p><h3>哪些事在文中真的发生了？</h3>{article.compass.yang.map((fact, index) => <button key={fact} onClick={() => toggle(index)} className={facts.includes(index) ? "fact-choice chosen" : "fact-choice"}><i>{facts.includes(index) ? "✓" : "＋"}</i>{fact}</button>)}<button className="fact-check" disabled={!factReady} onClick={() => setChecked(true)}>我选好了</button></div>
       <div className="trail-arrow" aria-hidden="true"><span>证据</span>→<span>推理</span></div>
-      <div className="trail-side yin-side"><p><b>阴</b> 深层理解</p><h3>这些事实更支持哪一种理解？</h3>{checked ? <>{insightOptions.map((item, index) => <button key={item} onClick={() => setConclusion(index)} className={conclusion === index ? "insight-choice selected" : "insight-choice"}><i>{String.fromCharCode(65 + index)}</i>{item}</button>)}{conclusion !== null && <div className={conclusion === 0 ? "insight-feedback pass" : "insight-feedback retry"}>{conclusion === 0 ? `推理成立：${article.compass.yang.slice(0, 2).join("、")}，所以${article.compass.yin[0]}。` : "这个判断没有被原文事实充分支持。再回到左侧，看看人物做了什么。"}</div>}</> : <div className="yin-empty">先从左侧收集至少一条原文事实，再来作判断。</div>}</div>
+      <div className="trail-side yin-side"><p><b>阴</b> 深层理解</p><h3>这些事实更支持哪一种理解？</h3>{checked ? <>{insight.options.map((item, index) => <button key={item} onClick={() => setConclusion(index)} className={conclusion === index ? "insight-choice selected" : "insight-choice"}><i>{String.fromCharCode(65 + index)}</i>{item}</button>)}{conclusion !== null && <div className={conclusion === insight.correctIndex ? "insight-feedback pass" : "insight-feedback retry"}>{conclusion === insight.correctIndex ? `推理成立：你选了“${chosenFacts.join("”“")}”，所以${article.compass.yin[0]}。` : "这个判断没有被原文事实充分支持。再回到左侧，看看人物做了什么。"}</div>}</> : <div className="yin-empty">先从左侧收集至少一条原文事实，再来作判断。</div>}</div>
     </div>
   </section>;
 }
 
 function ReadingCompass({ article }: { article: Article }) {
   const items = [
-    { title: "不变量", subtitle: "可积累的常见用法", className: "stable", entries: article.compass.stable },
+    { title: "不变量", subtitle: "多数篇目都这样用，可以先积累", className: "stable", entries: article.compass.stable },
     { title: "变量", subtitle: "这一次要放回语境判断", className: "variable", entries: article.compass.variable },
     { title: "阳", subtitle: "原文中能够看见的事实", className: "yang", entries: article.compass.yang },
     { title: "阴", subtitle: "由证据支持的理解", className: "yin", entries: article.compass.yin },
   ];
   return <details className="reading-compass" open>
     <summary><span>读法罗盘</span><b>用“四个方向”读这一篇</b><i>⌄</i></summary>
-    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。</p>
+    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。“不变量”指多数篇目里的常见用法，并非永远不变，遇到例外仍要回到语境。</p>
     <div className="compass-grid">{items.map((item) => <section className={`compass-card ${item.className}`} key={item.title}><h3>{item.title}</h3><small>{item.subtitle}</small><ul>{item.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>)}</div>
   </details>;
 }
 
 function Practice({ article, answers, onAnswer, onFinish, onBack }: { article: Article; answers: Record<number, number>; onAnswer: (q: number, answer: number) => void; onFinish: () => void; onBack: () => void }) {
   const complete = Object.keys(answers).length === article.questions.length;
+  const orderedQuestions = useMemo(
+    () => article.questions.map((question, index) => orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`)),
+    [article],
+  );
   return <section className="practice-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 回到阅读</button><span>小练习 · {Object.keys(answers).length}/{article.questions.length}</span></div>
     <div className="progress"><span /><span /><span /></div>
     <div className="practice-heading"><p className="eyebrow">读完再练，记得更牢</p><h1>用线索回答这 3 道题</h1><p>答错也没关系，提交后会看到理由。</p></div>
     <div className="question-list">{article.questions.map((question, questionIndex) => <section className="question" key={question.question}>
       <span className="question-no">0{questionIndex + 1}</span><h2>{question.question}</h2>
-      <div className="options">{question.options.map((option, optionIndex) => <button key={option} onClick={() => onAnswer(questionIndex, optionIndex)} className={answers[questionIndex] === optionIndex ? "selected" : ""}><i>{String.fromCharCode(65 + optionIndex)}</i>{option}</button>)}</div>
-      {answers[questionIndex] !== undefined && <p className={`feedback ${answers[questionIndex] === question.correctIndex ? "correct" : "wrong"}`}>{answers[questionIndex] === question.correctIndex ? "答对了。" : "再想想。"} {question.explanation}</p>}
+      <div className="options">{orderedQuestions[questionIndex].options.map((option, optionIndex) => <button key={option} onClick={() => onAnswer(questionIndex, optionIndex)} className={answers[questionIndex] === optionIndex ? "selected" : ""}><i>{String.fromCharCode(65 + optionIndex)}</i>{option}</button>)}</div>
+      {answers[questionIndex] !== undefined && <p className={`feedback ${answers[questionIndex] === orderedQuestions[questionIndex].correctIndex ? "correct" : "wrong"}`}>{answers[questionIndex] === orderedQuestions[questionIndex].correctIndex ? "答对了。" : "再想想。"} {question.explanation}</p>}
     </section>)}</div>
     <button className="primary-button finish" disabled={!complete} onClick={onFinish}>查看今天的收获 <span>→</span></button>
   </section>;

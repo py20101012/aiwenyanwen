@@ -123,13 +123,17 @@ export const articles: Article[] = [
   },
   {
     id: "chenyuanfang", title: "陈太丘与友期行", author: "《世说新语·方正》", minutes: 8, theme: "门前的约定",
-    summary: "朋友失约又责怪陈太丘，七岁的元方用“信”和“礼”作出回应。", mission: "在一场对话中，找出元方判断是非的两条依据。", reward: "拾得「知礼」墨印", compass: { stable: ["“去”常表示离开", "“期”常表示约定"], variable: ["“无信、无礼”是元方针对具体行为作出的判断"], yang: ["朋友过了正午没有到", "朋友责骂陈太丘", "元方指出两件事"], yin: ["元方聪慧善辩，且懂得信与礼"] },
+    summary: "朋友失约又责怪陈太丘，七岁的元方用“信”和“礼”作出回应。", mission: "在一场对话中，找出元方判断是非的两条依据。", reward: "拾得「知礼」墨印", compass: { stable: ["“去”常表示离开", "“期”常表示约定"], variable: ["“无信、无礼”是元方针对具体行为作出的判断"], yang: ["朋友过了正午没有到", "朋友责骂陈太丘", "元方指出两件事", "友人下车想拉元方，元方入门没有回头"], yin: ["元方聪慧善辩、懂得信与礼，态度也很坚定"] },
     paragraphs: [
       [{ text: "陈太丘与友期行。期日中，过中不至，太丘舍" }, { text: "去", noteId: "qu" }, { text: "，去后乃至。" }],
       [{ text: "元方时年七岁，门外戏。客问元方：“尊君在不？”答曰：“待君久不至，已去。”" }],
       [{ text: "友人便怒曰：“非人哉！与人期行，相委而去。”元方曰：“君与家君期日中。日中不至，则是无信；对子骂父，则是无礼。”" }],
+      [{ text: "友人惭，下车引之。元方入门不" }, { text: "顾", noteId: "gu" }, { text: "。" }],
     ],
-    notes: [{ id: "qu", term: "去", category: "积累", finalMeaning: "离开", prompts: ["看“过中不至”：朋友超过正午仍未到。", "后面说“去后乃至”，说明陈太丘已不在原地。", "前后形成先后：陈太丘离开后，朋友才到。"], evidencePrompt: "哪一处最能印证“去”是离开？", evidenceOptions: ["去后乃至", "期日中", "元方时年七岁"], evidenceAnswer: [0], transfer: { text: "客至，主人已去。", question: "这里“去”是什么意思？", options: ["离开", "前往", "距离"], answer: 0, reason: "客人到达时主人已经不在，说明他离开了。" } }],
+    notes: [
+      { id: "qu", term: "去", category: "积累", finalMeaning: "离开", prompts: ["看“过中不至”：朋友超过正午仍未到。", "后面说“去后乃至”，说明陈太丘已不在原地。", "前后形成先后：陈太丘离开后，朋友才到。"], evidencePrompt: "哪一处最能印证“去”是离开？", evidenceOptions: ["去后乃至", "期日中", "元方时年七岁"], evidenceAnswer: [0], transfer: { text: "客至，主人已去。", question: "这里“去”是什么意思？", options: ["离开", "前往", "距离"], answer: 0, reason: "客人到达时主人已经不在，说明他离开了。" } },
+      { id: "gu", term: "顾", category: "推理", finalMeaning: "回头看", prompts: ["看“入门不顾”：动作发生在元方走进家门之后。", "前面写友人“下车引之”，是想拉住他、表示歉意；元方没有回头回应。", "全文用“不顾”收尾，说明元方态度干脆，不再理会这件事。"], evidencePrompt: "哪一处最能说明元方不想再理会朋友？", evidenceOptions: ["元方入门不顾", "友人下车引之", "期日中"], evidenceAnswer: [0], transfer: { text: "荆轲顾笑武阳。", question: "这里“顾”是什么意思？", options: ["回头看", "照顾", "只是"], answer: 0, reason: "后面接“笑”，是回头对同伴笑了一下。" } },
+    ],
     questions: [
       { question: "陈太丘为什么先离开？", options: ["朋友过了约定时间还没到", "他不想见朋友", "元方叫他回家"], correctIndex: 0, explanation: "两人约在正午见面，过了正午朋友仍未到。" },
       { question: "元方指出朋友哪两点不对？", options: ["无信、无礼", "太慢、太饿", "不会读书、不会说话"], correctIndex: 0, explanation: "失约是不守信，骂父亲是不懂礼。" },
