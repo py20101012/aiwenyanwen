@@ -1,12 +1,14 @@
 {
-  "name": "aiwenyanwen-l1-demo",
-  "version": "0.1.0",
+  "name": "aiwenyanwen",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "node scripts/preview.cjs",
+    "check:data": "node scripts/check-data.cjs",
+    "check": "pnpm check:data && tsc --noEmit",
+    "preview": "node scripts/preview.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

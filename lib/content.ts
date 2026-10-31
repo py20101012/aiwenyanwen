@@ -1,3 +1,4 @@
+import { curriculum } from "./curriculum";
 export type Segment = { text: string; noteId?: string };
 
 export type WordNote = {
@@ -23,6 +24,7 @@ export type ReadingCompass = {
 };
 
 export type Article = {
+  level?: 1 | 2 | 3 | 4; levelLabel?: string; sourceNumber?: number;
   id: string; title: string; author: string; minutes: number; theme: string;
   // 主题四大类：我与自我 / 我与他人 / 我与社会 / 我与自然宇宙（见《单独打印装订全息语文图》）
   themeCategory: string; summary: string;
@@ -30,7 +32,7 @@ export type Article = {
 };
 
 // 原文取自用户提供的“原材料/初级”文件夹；词义、提示、证据与迁移任务为 Demo 标注。
-export const articles: Article[] = [
+export const classics: Article[] = [
   {
     id: "xuruzi", title: "徐孺子赏月", author: "《世说新语·言语》", minutes: 6, theme: "月下巧思", themeCategory: "我与自然宇宙",
     summary: "九岁的徐孺子用人的眼睛说明月亮为什么不能空无一物。", mission: "月亮里少了什么？用文中的比喻把它找回来。", reward: "拾得「观物」墨印", compass: { stable: ["“尝”常表示曾经", "“譬如”可用来打比方"], variable: ["“若令”在这次对话中表示假使"], yang: ["徐孺子九岁时在月下玩", "他用眼睛和瞳子回答问题"], yin: ["这些回答支持他善于观察、聪慧机智" ], yinDecoys: ["他只是照着大人的话重复，没有自己的判断。", "月亮里真的少了一样看得见的东西，他才这样回答。"] },
@@ -168,4 +170,6 @@ export const articles: Article[] = [
     ],
   },
 ];
+
+export const articles: Article[] = [...curriculum, ...classics];
 

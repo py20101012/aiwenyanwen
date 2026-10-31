@@ -3,33 +3,54 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { articles, type Article, type WordNote } from "@/lib/content";
 import { orderOptions } from "@/lib/option-order";
-
-type View = "library" | "reading" | "practice" | "result";
+import { levels } from "@/lib/curriculum";
+import { Study } from "@/app/study";
+import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgress, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
 
 export default function Home() {
-  const [view, setView] = useState<View>("library");
-  const [article, setArticle] = useState<Article>(articles[0]);
-  const [selectedNote, setSelectedNote] = useState<WordNote | null>(null);
-  const [hintLevel, setHintLevel] = useState(0);
-  const [evidenceSelected, setEvidenceSelected] = useState<number[]>([]);
-  const [evidenceChecked, setEvidenceChecked] = useState(false);
-  const [transferAnswer, setTransferAnswer] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [progress, setProgress] = useState<Progress>(() => emptyProgress(articles));
+  const [ready, setReady] = useState(false);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [clearRequested, setClearRequested] = useState(false);
+  const { view } = progress;
+  const article = articles.find((item) => item.id === progress.articleId) ?? articles[0];
+  const entry = progress.entries[article.id] ?? emptyArticle();
+  const selectedNote = article.notes.find((note) => note.id === entry.selectedNoteId) ?? null;
+  const word = selectedNote ? entry.words[selectedNote.id] ?? emptyWord() : emptyWord();
+  const answers = entry.answers;
+
+  useEffect(() => {
+    try { setProgress(restoreProgress(localStorage.getItem(STORAGE_KEY), articles)); }
+    catch { setStorageFailed(true); }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try { localStorage.setItem(STORAGE_KEY, serializeProgress(progress, articles)); setStorageFailed(false); }
+    catch { setStorageFailed(true); }
+  }, [progress, ready]);
+
+  const updateEntry = (change: (current: ArticleProgress) => ArticleProgress) => setProgress((current) => ({
+    ...current, entries: { ...current.entries, [article.id]: change(current.entries[article.id] ?? emptyArticle()) },
+  }));
+  const updateWord = (change: (current: WordProgress) => WordProgress) => {
+    if (!selectedNote) return;
+    updateEntry((current) => ({ ...current, words: { ...current.words, [selectedNote.id]: change(current.words[selectedNote.id] ?? emptyWord()) } }));
+  };
+  const setView = (next: View) => setProgress((current) => ({
+    ...current, view: next,
+    entries: next === "library" || next === "study" ? current.entries : { ...current.entries, [article.id]: { ...(current.entries[article.id] ?? emptyArticle()), stage: next } },
+  }));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
 
-  const chooseArticle = (next: Article) => {
-    setArticle(next);
-    setSelectedNote(null);
-    setHintLevel(0);
-    setEvidenceSelected([]);
-    setEvidenceChecked(false);
-    setTransferAnswer(null);
-    setAnswers({});
-    setView("reading");
+  const chooseArticle = (next: Article, stage?: "reading" | "practice") => {
+    setProgress((current) => ({ ...current, articleId: next.id, view: stage ?? current.entries[next.id]?.stage ?? "reading", entries: { ...current.entries, [next.id]: { ...(current.entries[next.id] ?? emptyArticle()), ...(stage ? { stage } : {}) } } }));
   };
+  const toggleFavorite = (id: string) => setProgress((current) => ({ ...current, favorites: current.favorites.includes(id) ? current.favorites.filter((item) => item !== id) : [...current.favorites, id] }));
 
   const orderedQuestions = useMemo(
     () => article.questions.map((question, index) => orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`)),
@@ -47,25 +68,32 @@ export default function Home() {
         <button className="brand" onClick={() => setView("library")} aria-label="回到文章列表">
           <span className="brand-mark">文</span><span>文言小径</span>
         </button>
-        <div className="level-pill"><span /> L1 初级 · 语境阅读</div>
+        <nav className="main-nav" aria-label="主导航"><button aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>学习书房</button><button aria-current={view === "study" ? "page" : undefined} onClick={() => setView("study")}>我的学习</button></nav>
+        <div className="level-pill"><span /> 四级成长 · 语境阅读</div>
       </header>
 
-      {view === "library" && <Library onSelect={chooseArticle} />}
+      {!ready ? <p className="content-wrap loading-progress" role="status">正在打开书签…</p> : <>
+      <div className="save-status content-wrap" role="status">{storageFailed ? "当前浏览器无法保存进度，离开或刷新后可能丢失；仍可继续学习。" : "书签自动保存在此浏览器，下次打开可以接着学。"}</div>
+      {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} />}
+      {view === "study" && <Study articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onFavorite={toggleFavorite} />}
       {view === "reading" && (
         <Reading
           article={article}
           selectedNote={selectedNote}
-          hintLevel={hintLevel}
-          onSelect={(note) => { setSelectedNote(note); setHintLevel(0); setEvidenceSelected([]); setEvidenceChecked(false); setTransferAnswer(null); }}
-          onHint={() => setHintLevel((level) => Math.min(level + 1, 3))}
-          onPickLevel={(level) => setHintLevel(level)}
-          evidenceSelected={evidenceSelected}
-          evidenceChecked={evidenceChecked}
-          transferAnswer={transferAnswer}
-          onToggleEvidence={(index) => { setEvidenceChecked(false); setEvidenceSelected((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); }}
-          onCheckEvidence={() => setEvidenceChecked(true)}
-          onTransferAnswer={setTransferAnswer}
-          onPractice={() => { setSelectedNote(null); setView("practice"); }}
+          hintLevel={word.focus}
+          revealed={word.revealed}
+          onSelect={(note) => updateEntry((current) => ({ ...current, selectedNoteId: note.id }))}
+          onReveal={() => updateWord((current) => ({ ...current, revealed: true }))}
+          onPickLevel={(focus) => updateWord((current) => ({ ...current, focus }))}
+          evidenceSelected={word.evidence}
+          evidenceChecked={word.checked}
+          transferAnswer={word.transfer}
+          onToggleEvidence={(index) => updateWord((current) => ({ ...current, checked: false, transfer: null, evidence: current.evidence.includes(index) ? current.evidence.filter((item) => item !== index) : [...current.evidence, index] }))}
+          onCheckEvidence={() => updateWord((current) => ({ ...current, checked: true }))}
+          onTransferAnswer={(transfer) => updateWord((current) => ({ ...current, transfer }))}
+          trail={entry}
+          onTrail={(change) => updateEntry((current) => ({ ...current, ...change }))}
+          onPractice={() => setView("practice")}
           onBack={() => setView("library")}
         />
       )}
@@ -73,46 +101,73 @@ export default function Home() {
         <Practice
           article={article}
           answers={answers}
-          onAnswer={(questionIndex, answerIndex) => setAnswers((current) => ({ ...current, [questionIndex]: answerIndex }))}
-          onFinish={() => setView("result")}
+          onAnswer={(questionIndex, answerIndex) => updateEntry((current) => ({ ...current, completed: false, answers: { ...current.answers, [questionIndex]: answerIndex } }))}
+          onFinish={() => { updateEntry((current) => ({ ...current, completed: true })); setView("result"); }}
           onBack={() => setView("reading")}
         />
       )}
-      {view === "result" && <Result article={article} correct={correct} onAgain={() => chooseArticle(article)} onLibrary={() => setView("library")} />}
+      {view === "result" && <Result article={article} correct={correct} onAgain={() => setView("reading")} onLibrary={() => setView("library")} />}
+      </>}
 
       <footer className="site-footer">
-        <p>演示版 · 8 篇内容、字词提示与题目仍在教学审定中，不作为能力测评或正式题库使用。</p>
-        <p>学习进度只保存在当前页面，刷新后会重置；不收集账号与学习记录。</p>
+        <p>文言小径 · 四级学习版 · 100 篇梯度练习 + 8 篇经典短文。分级沿用提供的材料；提示与题目为教学草案，待教师审定，不作为能力考试。</p>
+        <p>当前使用预设提示，不调用真实 AI，也没有账号服务。</p>
+        <p>进度仅存于当前浏览器，不上传、不跨设备同步；清除浏览器数据会删除书签。</p>
+        {ready && <button className="clear-progress" onClick={() => setClearRequested(true)}>清除本机学习记录</button>}
+        {clearRequested && <div className="confirm-panel" role="alert"><p>将清除本机全部阅读、练习、手记、收藏和复习记录。未导出备份则无法恢复。</p><div className="backup-actions"><button onClick={() => setClearRequested(false)}>取消清除</button><button onClick={() => { setProgress(emptyProgress(articles)); setClearRequested(false); }}>确认清除全部记录</button></div></div>}
       </footer>
     </main>
   );
 }
 
-function Library({ onSelect }: { onSelect: (article: Article) => void }) {
+function Library({ onSelect, progress, onWarmup, onFavorite }: { onSelect: (article: Article) => void; progress: Progress; onWarmup: (warmup: Progress["warmup"]) => void; onFavorite: (id: string) => void }) {
+  const [level, setLevel] = useState("all");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const filtered = articles.filter((article) => (level === "all" || (level === "classics" ? !article.level : article.level === Number(level))) &&
+    `${article.title}${article.summary}${article.notes.map((note) => note.term).join("")}`.includes(query.trim()) &&
+    (status === "all" || (status === "saved" ? progress.favorites.includes(article.id) : status === "complete" ? progress.entries[article.id]?.completed : status === "active" ? progress.entries[article.id] && !progress.entries[article.id].completed : !progress.entries[article.id])));
+  const pageCount = Math.ceil(filtered.length / 12);
+  const currentPage = Math.min(page, Math.max(pageCount - 1, 0));
+  const recommended = articles.find((item) => item.id === progress.articleId && progress.entries[item.id] && !progress.entries[item.id].completed) ?? articles.find((item) => !progress.entries[item.id]?.completed) ?? articles[0];
+  const selectLevel = (value: string) => { setLevel(value); setPage(0); setQuery(""); setStatus("all"); };
   return <>
     <section className="hero">
-      <p className="eyebrow">初级 · 墨境寻光</p>
-      <h1>跟着原文的线索，<br /><em>把古文读成一个故事。</em></h1>
-      <p className="hero-copy">每一篇都是一段小小旅程：先读故事，再点亮词句，最后用证据完成一枚墨印。</p>
+      <p className="eyebrow">墨境寻光 · 从一字，到一篇</p>
+      <h1>读见字里山河，<br /><em>走出自己的文言小径。</em></h1>
+      <p className="hero-copy">从短句里的春风，到篇章中的道理。四级成长，108 篇相伴；让每一个理解，都有原文作证。</p>
+      <button className="hero-action" onClick={() => onSelect(recommended)}>{progress.entries[recommended.id] ? "继续学习" : "开始这一程"} · {recommended.title} <span>→</span></button>
       <div className="rule"><span>今日寻光路径</span><b>读原文</b><i>→</i><b>找线索</b><i>→</i><b>收证据</b><i>→</i><b>过迁移关</b></div>
     </section>
     <section className="content-wrap library">
-      <MicroGate />
-      <div className="section-heading"><div><p className="eyebrow">初级 · 第一卷</p><h2>今天点亮哪一段故事？</h2></div><span>{articles.length} 篇 · 选自「初级」材料</span></div>
+      <div className="bookmark-summary"><span>我的墨印</span><strong>{Object.values(progress.entries).filter((entry) => entry.completed).length} / {articles.length}</strong><p>完成篇后练习，留下这一程的足迹。</p></div>
+      <div className="section-heading"><div><p className="eyebrow">四境之旅 · 全部开放</p><h2>一条小径，四季生长。</h2></div><span>按兴趣选，也可以循序学</span></div>
+      <div className="level-path">{levels.map((item) => {
+        const done = articles.filter((article) => article.level === item.id && progress.entries[article.id]?.completed).length;
+        return <button key={item.id} className={level === String(item.id) ? "path-card active" : "path-card"} onClick={() => { selectLevel(String(item.id)); listRef.current?.scrollIntoView({ block: "start" }); }}><span className="path-seal">{item.seal}</span><small>LEVEL 0{item.id}</small><h3>{item.name}<em>{item.caption}</em></h3><p>{item.description}</p><progress max={25} value={done} aria-label={`${item.name}已完成 ${done} 篇`} /><span className="path-count">{done} / 25 篇 · 进入此境 →</span></button>;
+      })}</div>
+      <p className="source-notice">四级沿用《100篇梯度小古文全集》的原始分组，属于练习材料，未注明古籍出处。经典专区另收原「初级」文件夹中的 8 篇短文，不与四级直接等同。</p>
+      <details className="warmup-fold"><summary>第一次来？先用三道热身题，认识语境读法 <span>展开 ↓</span></summary><MicroGate warmup={progress.warmup} onChange={onWarmup} /></details>
+      <div ref={listRef} className="section-heading" id="bookshelf"><div><p className="eyebrow">篇目书房</p><h2>今天点亮哪一段故事？</h2></div><span role="status">找到 {filtered.length} 篇</span></div>
+      <div className="library-tools"><div className="filter-tabs" aria-label="材料分组">{[["all", "全部"], ...levels.map((item) => [String(item.id), `L${item.id} ${item.name}`]), ["classics", "经典短篇"]].map(([value, label]) => <button key={value} aria-pressed={level === value} className={level === value ? "active" : ""} onClick={() => selectLevel(value)}>{label}</button>)}</div><div className="search-row"><label><span>搜索篇目或字词</span><input type="search" placeholder="试试「诚信」「春」或「遂」" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label><label><span>学习状态</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}><option value="all">全部状态</option><option value="new">尚未开始</option><option value="active">正在学习</option><option value="complete">已完成练习</option><option value="saved">我的收藏</option></select></label></div></div>
+      {!filtered.length && <div className="empty-state"><h3>这次没有找到篇目</h3><p>可以换个关键词，或清除分组与状态限制。</p><button className="outline-button" onClick={() => selectLevel("all")}>重置筛选</button></div>}
       <div className="article-grid">
-        {articles.map((article, index) => <button className="article-card" key={article.id} onClick={() => onSelect(article)}>
-          <span className="article-no">0{index + 1}</span><span className="card-arrow">↗</span>
-          <p className="article-theme">{article.theme}</p><h3>{article.title}</h3><small>{article.author}</small><p className="card-mission">{article.mission}</p>
-          <div><span>{article.minutes} 分钟</span><span>{article.reward}</span></div>
-        </button>)}
+        {filtered.slice(currentPage * 12, currentPage * 12 + 12).map((article) => <article className="book-card" key={article.id}>
+          <button className="article-card" onClick={() => onSelect(article)}><span className="article-no">{article.sourceNumber ? String(article.sourceNumber).padStart(3, "0") : "典"} · {article.levelLabel ?? "经典短篇"}</span><span className="card-arrow">↗</span>
+            {progress.entries[article.id] && <span className="reading-badge">{progress.entries[article.id].completed ? "已完成 · 再温习" : "已有书签 · 继续学习"}</span>}
+            <p className="article-theme">{article.theme}</p><h3>{article.title}</h3><small>{article.level ? "梯度练习材料 · 教学草案" : article.author}</small><p className="card-mission">{article.mission}</p><div><span>约 {article.minutes} 分钟</span><span>{article.questions.length} 道练习</span></div>
+          </button><button className="favorite-button" aria-label={`${progress.favorites.includes(article.id) ? "取消收藏" : "收藏"}${article.title}`} aria-pressed={progress.favorites.includes(article.id)} onClick={() => onFavorite(article.id)}>{progress.favorites.includes(article.id) ? "★ 已收藏" : "☆ 收藏"}</button>
+        </article>)}
       </div>
+      {pageCount > 1 && <div className="pagination"><button disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); listRef.current?.scrollIntoView({ block: "start" }); }}>← 上一页</button><span>第 {currentPage + 1} / {pageCount} 页</span><button disabled={currentPage + 1 === pageCount} onClick={() => { setPage(currentPage + 1); listRef.current?.scrollIntoView({ block: "start" }); }}>下一页 →</button></div>}
     </section>
   </>;
 }
 
-function MicroGate() {
-  const [step, setStep] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+function MicroGate({ warmup, onChange }: { warmup: Progress["warmup"]; onChange: (value: Progress["warmup"]) => void }) {
+  const { step, picked } = warmup;
   const gates = [
     { label: "看画面", title: "看见画面", text: "汝前行，我后行。", question: "“行”最接近什么？", options: ["走", "说", "看"], answer: 0, cue: "“前”“后”把两个人走路的画面排出来了。" },
     { label: "找对应", title: "发现对应", text: "日则有日，夜则有月。", question: "白天与夜晚分别对应什么？", options: ["日与月", "月与星", "风与雨"], answer: 0, cue: "句子左右位置相对，结构本身就是线索。" },
@@ -120,23 +175,25 @@ function MicroGate() {
   ];
   const gate = gates[step];
   const right = picked === gate.answer;
-  const advance = () => { setPicked(null); setStep((value) => Math.min(value + 1, gates.length - 1)); };
+  const advance = () => onChange({ picked: null, step: Math.min(step + 1, gates.length - 1) });
 
   return <section className="micro-gate">
     <div className="micro-copy"><p className="eyebrow">先热热身 · 三关读法</p><h2>先用一句话，<em>练出找线索的眼睛。</em></h2><p>初级不急着读长篇。每一关只多一点信息，学会用已知推未知。</p></div>
     <div className="micro-play" key={step}>
       <div className="micro-steps">{gates.map((item, index) => <span key={item.label} className={index === step ? "active" : index < step ? "done" : ""}><b>{index < step ? "✓" : `0${index + 1}`}</b>{item.label}</span>)}</div>
       <p className="micro-label">第{step + 1}关 · {gate.title}</p><blockquote>{gate.text}</blockquote><h3>{gate.question}</h3>
-      <div className="micro-options">{gate.options.map((option, index) => <button key={option} onClick={() => setPicked(index)} className={picked === index ? "selected" : ""}>{String.fromCharCode(65 + index)}. {option}</button>)}</div>
+      <div className="micro-options">{orderOptions(gate.options, gate.answer, `warmup-${step}`).options.map((option, position) => { const index = gate.options.indexOf(option); return <button key={option} onClick={() => onChange({ step, picked: index })} className={picked === index ? "selected" : ""}>{String.fromCharCode(65 + position)}. {option}</button>; })}</div>
       {picked !== null && <div className={right ? "micro-feedback pass" : "micro-feedback retry"}><b>{right ? "找对了" : "再看一眼"}</b><span>{right ? gate.cue : "先别查答案，想一想这句话描写的画面。"}</span>{right && step < gates.length - 1 && <button onClick={advance}>下一关 →</button>}{right && step === gates.length - 1 && <em>三关完成，去读完整故事吧。</em>}</div>}
     </div>
   </section>;
 }
 
-function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLevel, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
-  article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; onPickLevel: (level: number) => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
+function Reading({ article, selectedNote, hintLevel, revealed, onSelect, onReveal, onPickLevel, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, trail, onTrail, onPractice, onBack }: {
+  article: Article; selectedNote: WordNote | null; hintLevel: number; revealed: boolean; onSelect: (note: WordNote) => void; onReveal: () => void; onPickLevel: (level: number) => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; trail: ArticleProgress; onTrail: (change: Partial<ArticleProgress>) => void; onPractice: () => void; onBack: () => void;
 }) {
   const hintRef = useRef<HTMLElement>(null);
+  const [textSize, setTextSize] = useState(24);
+  const textRef = useRef<HTMLElement>(null);
   const lastTermRef = useRef<HTMLButtonElement | null>(null);
   const focusReadingTarget = (target: HTMLElement | null) => {
     if (!target) return;
@@ -161,33 +218,41 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLev
     <div className="reader-top"><button className="back" onClick={onBack}>← 文章列表</button><span>阅读中 · 点击金色字词获取线索</span></div>
     <div className="progress"><span /><span /><span className="off" /></div>
     <div className="reader-layout">
-      <article className="text-card">
-        <div className="article-meta"><span>初级卷 · {article.minutes}分钟</span><span>{article.theme}</span><span className="theme-cat">{article.themeCategory}</span></div>
+      <article className="text-card" ref={textRef}>
+        <div className="article-meta"><span>{article.levelLabel ?? "经典短篇"} · {article.minutes}分钟</span><span>{article.theme}</span><span className="theme-cat">{article.themeCategory}</span></div>
         <h1>{article.title}</h1><p className="source">{article.author}</p>
-        <div className="classical-text">{article.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph.map((segment, segmentIndex) => {
+        <div className="reading-controls"><span>原文 · 先通读，再点词</span><div><button aria-label="减小正文字号" disabled={textSize <= 20} onClick={() => setTextSize(textSize - 2)}>字 −</button><button aria-label="增大正文字号" disabled={textSize >= 32} onClick={() => setTextSize(textSize + 2)}>字 ＋</button></div></div>
+        <div className="classical-text" style={{ fontSize: textSize }}>{article.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph.map((segment, segmentIndex) => {
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
           return note ? <button key={segmentIndex} className="term" aria-controls="word-hints" aria-pressed={selectedNote?.id === note.id} onClick={(event) => selectTerm(note, event.currentTarget)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
+        <div className="word-tray" aria-label="本篇全部词句">{article.notes.map((note) => <button key={note.id} className="term" aria-pressed={selectedNote?.id === note.id} onClick={(event) => selectTerm(note, event.currentTarget)}>{note.term}<small> · {note.category}</small></button>)}</div>
         <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 有不认识的字可以先跳过，先把整句读通；金色字词不会马上告诉你答案，先找线索，再收进证据匣。<em className="ladder">字不离词，词不离句，句不离段，段不离文。</em></p></div>
         <ReadingCompass article={article} />
-        <YinYangTrail article={article} key={article.id} />
+        <YinYangTrail article={article} trail={trail} onChange={onTrail} key={article.id} />
+        <details className="reflection-panel"><summary>我的解读手记 · 把画面、依据和整体连起来</summary><p>自选书写练习，不自动判分。每格最多 1000 字，随本篇进度保存在此浏览器。</p>{([
+          ["scene", "① 感受画面", "只用原文给出的内容，写一写你看到的景物、动作或人物处境。不要添入原文未写的细节。"],
+          ["reasoning", "② 说清依据", `我把“${article.notes.find((note) => note.category === "推理")?.term}”理解为……，因为原文写……`],
+          ["whole", "③ 联系整体", "把本篇的事实（阳）和理解（阴）连起来。这个解释能照应全篇吗？有没有原文不足以证明的地方？"],
+        ] as const).map(([key, title, hint]) => <label key={key}><strong>{title}</strong><span>{hint}</span><textarea value={trail.reflection[key]} maxLength={1000} rows={3} onChange={(event) => onTrail({ reflection: { ...trail.reflection, [key]: event.target.value } })} /><small>{trail.reflection[key].length} / 1000</small></label>)}<p>写完后可展开“读后罗盘”对照。上面的三步是本版的练习组织方式，不代表已完整实现老师图谱中的全部层次。</p></details>
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
       </article>
       <aside id="word-hints" ref={hintRef} tabIndex={-1} className="hint-card" aria-label="字词语境提示" aria-live="polite">
-        {selectedNote && <button className="return-to-text" onClick={() => focusReadingTarget(lastTermRef.current)}>↑ 回到原文字词</button>}
+        {selectedNote && <button className="return-to-text" onClick={() => focusReadingTarget(lastTermRef.current ?? textRef.current?.querySelector<HTMLButtonElement>('.term[aria-pressed="true"]') ?? null)}>↑ 回到原文字词</button>}
         {selectedNote ? <>
           <div className="hint-head"><div><span>正在推理</span><h2>“{selectedNote.term}”</h2></div><span className={`tag ${selectedNote.category === "积累" ? "memory" : "reason"}`}>{selectedNote.category}</span></div>
           <div className="context-rail" aria-label="语境推理进度"><span className={hintLevel >= 1 ? "lit" : ""}>结构</span><i /><span className={hintLevel >= 2 ? "lit" : ""}>句间</span><i /><span className={hintLevel >= 3 ? "lit" : ""}>篇章</span></div>
           <div className="stuck-picker"><p>我卡在哪里？</p><div>{stuckOptions.map((item, index) => <button key={item} type="button" className={hintLevel === index + 1 ? "stuck-chip active" : "stuck-chip"} onClick={() => onPickLevel(index + 1)}>{item}</button>)}</div></div>
-          {hintLevel === 0 ? <div className="hint-empty"><span>？</span><h3>先不要急着看答案</h3><p>先从结构开始：字词的位置、对应和动作，常常会告诉你方向。</p></div> : <div className="clue"><p>{promptNames[hintLevel]}</p><h3>{selectedNote.prompts[hintLevel - 1]}</h3></div>}
-          {hintLevel < 3 ? <button className="outline-button" onClick={onHint}>{hintLevel === 0 ? "领取第一个线索" : "继续寻找线索"} <span>→</span></button> : <>
+          <p className="clue-intro">三个尺度一起看。选择卡点可以突出对应线索，释义由你决定何时打开。</p>
+          <div className="parallel-clues">{selectedNote.prompts.map((prompt, index) => <div className={hintLevel === index + 1 ? "clue focused" : "clue"} key={prompt}><p>{promptNames[index + 1]}</p><h3>{prompt}</h3></div>)}</div>
+          {!revealed ? <button className="outline-button" onClick={onReveal}>我已尝试，核对释义 <span>→</span></button> : <>
             <div className="answer"><p>你已找到释义</p><strong>{selectedNote.finalMeaning}</strong><small>接下来，用原文替你的判断作证。</small></div>
             <div className="evidence-box"><p className="mission-label">证据匣 · 小任务</p><h3>{selectedNote.evidencePrompt}</h3>
-              {selectedNote.evidenceOptions.map((option, index) => <button key={option} onClick={() => onToggleEvidence(index)} className={evidenceSelected.includes(index) ? "evidence-choice chosen" : "evidence-choice"}><i>{evidenceSelected.includes(index) ? "✓" : "＋"}</i>{option}</button>)}
+              {orderOptions(selectedNote.evidenceOptions, 0, `${article.id}-${selectedNote.id}-evidence`).options.map((option) => { const index = selectedNote.evidenceOptions.indexOf(option); return <button key={option} aria-pressed={evidenceSelected.includes(index)} onClick={() => onToggleEvidence(index)} className={evidenceSelected.includes(index) ? "evidence-choice chosen" : "evidence-choice"}><i>{evidenceSelected.includes(index) ? "✓" : "＋"}</i>{option}</button>; })}
               <button className="evidence-check" disabled={!evidenceSelected.length} onClick={onCheckEvidence}>核对我的证据</button>
               {evidenceChecked && <p className={evidencePass ? "evidence-feedback pass" : "evidence-feedback retry"}>{evidencePass ? "证据成立！你的判断有原文支持。" : "再看看：你要找的是直接支持这个词义的原文线索。"}</p>}
             </div>
-            {evidenceChecked && evidencePass && <div className="transfer-box"><p className="mission-label">举一反三 · 迁移关</p><blockquote>{selectedNote.transfer.text}</blockquote><h3>{selectedNote.transfer.question}</h3>{selectedNote.transfer.options.map((option, index) => <button className={transferAnswer === index ? "transfer-choice selected" : "transfer-choice"} key={option} onClick={() => onTransferAnswer(index)}><span>{String.fromCharCode(65 + index)}</span>{option}</button>)}{transferAnswer !== null && <p className={transferAnswer === selectedNote.transfer.answer ? "evidence-feedback pass" : "evidence-feedback retry"}>{transferAnswer === selectedNote.transfer.answer ? `答对了：${selectedNote.transfer.reason}` : "先回到这句话的前后线索，再试一次。"}</p>}</div>}
+            {evidenceChecked && evidencePass && <div className="transfer-box"><p className="mission-label">举一反三 · 迁移关</p><blockquote>{selectedNote.transfer.text}</blockquote><h3>{selectedNote.transfer.question}</h3>{orderOptions(selectedNote.transfer.options, selectedNote.transfer.answer, `${article.id}-${selectedNote.id}-transfer`).options.map((option, position) => { const index = selectedNote.transfer.options.indexOf(option); return <button aria-pressed={transferAnswer === index} className={transferAnswer === index ? "transfer-choice selected" : "transfer-choice"} key={option} onClick={() => onTransferAnswer(index)}><span>{String.fromCharCode(65 + position)}</span>{option}</button>; })}{transferAnswer !== null && <p className={transferAnswer === selectedNote.transfer.answer ? "evidence-feedback pass" : "evidence-feedback retry"}>{transferAnswer === selectedNote.transfer.answer ? `答对了：${selectedNote.transfer.reason}` : "先回到这句话的前后线索，再试一次。"}</p>}</div>}
           </>}
         </> : <div className="hint-empty idle"><span>◌</span><h3>点击文中的金色字词</h3><p>我们会从句子、上下文和全文，陪你一起找到意思。</p></div>}
       </aside>
@@ -195,11 +260,11 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLev
   </section>;
 }
 
-function YinYangTrail({ article }: { article: Article }) {
-  const [facts, setFacts] = useState<number[]>([]);
-  const [checked, setChecked] = useState(false);
-  const [conclusion, setConclusion] = useState<number | null>(null);
-  const factReady = facts.length > 0;
+function YinYangTrail({ article, trail, onChange }: { article: Article; trail: ArticleProgress; onChange: (change: Partial<ArticleProgress>) => void }) {
+  const { facts, factsChecked: checked, conclusion } = trail;
+  const factReady = facts.length === article.compass.yang.length;
+  const setChecked = (factsChecked: boolean) => onChange({ factsChecked });
+  const setConclusion = (conclusion: number) => onChange({ conclusion });
   // 正确答案按篇目轮换位置，避免“阴”的正确项永远在第一项；干扰项按篇目定制。
   const insight = useMemo(() => {
     const decoys = [...article.compass.yinDecoys];
@@ -209,14 +274,14 @@ function YinYangTrail({ article }: { article: Article }) {
     return { options, correctIndex: rotation };
   }, [article]);
   const chosenFacts = [...facts].sort((left, right) => left - right).map((index) => article.compass.yang[index]);
-  const toggle = (index: number) => { setChecked(false); setFacts((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); };
+  const toggle = (index: number) => onChange({ factsChecked: false, conclusion: null, facts: facts.includes(index) ? facts.filter((item) => item !== index) : [...facts, index] });
   return <section className="yin-yang-trail">
     <div className="trail-heading"><div><p className="eyebrow">证据推理 · 阴阳一线</p><h2>先看见“阳”，再说出“阴”</h2></div><span>事实 ≠ 结论</span></div>
-    <p className="trail-intro">“阳”是原文里看得见的事；“阴”是你根据这些事推出来的人物、情感或道理。两者不能混在一起。</p>
+    <p className="trail-intro">“阳”是原文明确写出的内容；“阴”是据此作出的理解。先逐条对照原文，收齐左侧证据，再判断它们共同支持什么。不是见到一条线索，就能断定一切。</p>
     <div className="trail-grid">
       <div className="trail-side yang-side"><p><b>阳</b> 原文事实</p><h3>哪些事在文中真的发生了？</h3>{article.compass.yang.map((fact, index) => <button key={fact} onClick={() => toggle(index)} className={facts.includes(index) ? "fact-choice chosen" : "fact-choice"}><i>{facts.includes(index) ? "✓" : "＋"}</i>{fact}</button>)}<button className="fact-check" disabled={!factReady} onClick={() => setChecked(true)}>我选好了</button></div>
       <div className="trail-arrow" aria-hidden="true"><span>证据</span>→<span>推理</span></div>
-      <div className="trail-side yin-side"><p><b>阴</b> 深层理解</p><h3>这些事实更支持哪一种理解？</h3>{checked ? <>{insight.options.map((item, index) => <button key={item} onClick={() => setConclusion(index)} className={conclusion === index ? "insight-choice selected" : "insight-choice"}><i>{String.fromCharCode(65 + index)}</i>{item}</button>)}{conclusion !== null && <div className={conclusion === insight.correctIndex ? "insight-feedback pass" : "insight-feedback retry"}>{conclusion === insight.correctIndex ? `推理成立：你选了“${chosenFacts.join("”“")}”，所以${article.compass.yin[0]}。` : "这个判断没有被原文事实充分支持。再回到左侧，看看人物做了什么。"}</div>}</> : <div className="yin-empty">先从左侧收集至少一条原文事实，再来作判断。</div>}</div>
+      <div className="trail-side yin-side"><p><b>阴</b> 深层理解</p><h3>这些事实更支持哪一种理解？</h3>{checked ? <>{insight.options.map((item, index) => <button key={item} onClick={() => setConclusion(index)} className={conclusion === index ? "insight-choice selected" : "insight-choice"}><i>{String.fromCharCode(65 + index)}</i>{item}</button>)}{conclusion !== null && <div className={conclusion === insight.correctIndex ? "insight-feedback pass" : "insight-feedback retry"}>{conclusion === insight.correctIndex ? `推理有据：你选了“${chosenFacts.join("”“")}”，这些内容支持这样的理解：${article.compass.yin[0]}。` : "这个判断没有被原文事实充分支持。再回到左侧，核对原文写了什么。"}</div>}</> : <div className="yin-empty">先把左侧每条证据都与原文核对，收齐后再作判断。</div>}</div>
     </div>
   </section>;
 }
@@ -228,9 +293,9 @@ function ReadingCompass({ article }: { article: Article }) {
     { title: "阳", subtitle: "原文中能够看见的事实", className: "yang", entries: article.compass.yang },
     { title: "阴", subtitle: "由证据支持的理解", className: "yin", entries: article.compass.yin },
   ];
-  return <details className="reading-compass" open>
-    <summary><span>读法罗盘</span><b>用“四个方向”读这一篇</b><i>⌄</i></summary>
-    <p className="compass-intro">先把能积累的与这次要判断的分开；再把原文事实与自己的理解分开。“不变量”指多数篇目里的常见用法，并非永远不变，遇到例外仍要回到语境。三层提示对应猜读法：结构推断（初级）→ 语境推断（进阶）；「文章时代背景结合法」属高阶，本 Demo 不涉及。</p>
+  return <details className="reading-compass">
+    <summary><span>读后罗盘</span><b>先尝试，再展开核对理解</b><i>⌄</i></summary>
+    <p className="compass-intro">先分清常见词义与本次语境，再分清原文与判断。“不变量”指值得积累的常见用法，不代表永远不变。四级是材料梯度，并非猜读法的能力评级；涉及时代背景的解读须有可靠出处，不能凭空补故事。</p>
     <div className="compass-grid">{items.map((item) => <section className={`compass-card ${item.className}`} key={item.title}><h3>{item.title}</h3><small>{item.subtitle}</small><ul>{item.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>)}</div>
   </details>;
 }
@@ -244,7 +309,7 @@ function Practice({ article, answers, onAnswer, onFinish, onBack }: { article: A
   return <section className="practice-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 回到阅读</button><span>小练习 · {Object.keys(answers).length}/{article.questions.length}</span></div>
     <div className="progress"><span /><span /><span /></div>
-    <div className="practice-heading"><p className="eyebrow">读完再练，记得更牢</p><h1>用线索回答这 3 道题</h1><p>答错也没关系，提交后会看到理由。</p></div>
+    <div className="practice-heading"><p className="eyebrow">读完再练，记得更牢</p><h1>用线索回答这 {article.questions.length} 道题</h1><p>选完即可查看理由，也可以回到原文修正判断。这是练习，不是等级考试。</p></div>
     <div className="question-list">{article.questions.map((question, questionIndex) => <section className="question" key={question.question}>
       <span className="question-no">0{questionIndex + 1}</span><h2>{question.question}</h2>
       <div className="options">{orderedQuestions[questionIndex].options.map((option, optionIndex) => <button key={option} onClick={() => onAnswer(questionIndex, optionIndex)} className={answers[questionIndex] === optionIndex ? "selected" : ""}><i>{String.fromCharCode(65 + optionIndex)}</i>{option}</button>)}</div>

@@ -1,0 +1,71 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { Article } from "@/lib/content";
+import { levels } from "@/lib/curriculum";
+import { orderOptions } from "@/lib/option-order";
+import { contentRevision, restoreProgress, serializeProgress, type Progress } from "@/lib/progress";
+
+export function Study({ articles, progress, onSelect, onChange, onFavorite }: {
+  articles: Article[]; progress: Progress; onSelect: (article: Article, stage?: "reading" | "practice") => void;
+  onChange: (progress: Progress) => void; onFavorite: (id: string) => void;
+}) {
+  const [tab, setTab] = useState("words");
+  const [category, setCategory] = useState("all");
+  const [message, setMessage] = useState("");
+  const [limit, setLimit] = useState(20);
+  const [backupText, setBackupText] = useState("");
+  const [pendingRestore, setPendingRestore] = useState<Progress | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const completed = articles.filter((article) => progress.entries[article.id]?.completed);
+  const active = articles.filter((article) => progress.entries[article.id] && !progress.entries[article.id].completed);
+  const words = articles.flatMap((article) => article.notes.filter((note) => progress.entries[article.id]?.completed || progress.entries[article.id]?.words[note.id]?.revealed).map((note) => ({ article, note, key: `${article.id}:${note.id}` })));
+  const visibleWords = words.filter(({ note, key }) => category === "all" || (category === "pending" ? !progress.reviewed.includes(key) : note.category === category));
+  const wrong = articles.flatMap((article) => article.questions.flatMap((question, index) => {
+    const answer = progress.entries[article.id]?.answers[index];
+    const ordered = orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`);
+    return answer !== undefined && answer !== ordered.correctIndex ? [{ article, question, answer: ordered.options[answer], correct: ordered.options[ordered.correctIndex], index }] : [];
+  }));
+  const exportData = () => {
+    const url = URL.createObjectURL(new Blob([serializeProgress(progress, articles)], { type: "application/json" }));
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `文言小径-学习备份-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage("备份已交给浏览器下载。换设备时可手动导入；请保管好文件。");
+  };
+  const importText = (raw: string) => {
+    try {
+      if (raw.length > 2_000_000) throw new Error("备份过大，请选择本站导出的学习备份。");
+      const parsed = JSON.parse(raw);
+      if (parsed?.version !== 1 || parsed?.revision !== contentRevision(articles) || !parsed?.data?.entries) throw new Error("备份格式或课程版本不匹配，当前记录未改变。");
+      const restored = restoreProgress(raw, articles);
+      setPendingRestore(restored); setMessage("备份已校验，请在下方确认是否替换现有记录。");
+    } catch (error) { setPendingRestore(null); setMessage(error instanceof SyntaxError ? "备份不是有效的 JSON，原记录未改变。请完整复制备份内容。" : error instanceof Error ? error.message : "无法读取备份，原记录未改变。"); }
+  };
+  const importData = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      if (file.size > 2_000_000) throw new Error("文件过大，请选择本站导出的学习备份。");
+      importText(await file.text());
+    } catch (error) { setMessage(error instanceof Error ? error.message : "无法读取备份，原记录未改变。"); }
+    if (importRef.current) importRef.current.value = "";
+  };
+  return <section className="study-page content-wrap">
+    <div className="section-heading"><div><p className="eyebrow">我的学习 · 每一步都留下痕迹</p><h1>把读过的，慢慢变成自己的。</h1></div></div>
+    <div className="study-stats"><div><strong>{completed.length}<small> / 108</small></strong><span>完成篇后练习</span></div><div><strong>{active.length}</strong><span>正在学习</span></div><div><strong>{words.length}</strong><span>可复习词句</span></div><div><strong>{wrong.length}</strong><span>当前待订正题</span></div></div>
+    <div className="stage-summary">{levels.map((level) => <div key={level.id}><span>L{level.id} {level.name}</span><progress max={25} value={completed.filter((article) => article.level === level.id).length} /><small>{completed.filter((article) => article.level === level.id).length} / 25</small></div>)}</div>
+    <p className="source-notice">墨印表示完成练习，不代表已经掌握。答错后可以订正；复习标记由你自评，不是自动能力诊断。</p>
+    <div className="filter-tabs study-tabs" aria-label="学习记录类别">{[["words", "词句复习"], ["wrong", "错题订正"], ["active", "继续学习"], ["saved", "收藏篇目"], ["completed", "完成记录"]].map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} aria-pressed={tab === value} onClick={() => { setTab(value); setLimit(20); }}>{label}</button>)}</div>
+    {tab === "words" && <>
+      <label className="review-filter">复习范围 <select value={category} onChange={(event) => { setCategory(event.target.value); setLimit(20); }}><option value="all">全部词句</option><option value="pending">尚未标记复习</option><option value="积累">需要积累</option><option value="推理">需要推理</option></select></label>
+      {!visibleWords.length && <div className="empty-state"><h2>{words.length ? "当前范围已清空" : "你的词句匣还在等第一束光"}</h2><p>{words.length ? "可切换其他范围，再次温习。" : "阅读时核对字词释义，或完成篇后练习，相关词句就会收进这里。"}</p></div>}
+      <div className="review-grid">{visibleWords.slice(0, limit).map(({ article, note, key }) => <article className="review-card" key={key}><small>{note.category} · {article.levelLabel ?? "经典短篇"} · {article.title}</small><h2>{note.term}</h2><p className="review-prompt">先在心里说一说：它在这篇文章里表达什么？</p><details><summary>翻开释义与线索</summary><p>{note.finalMeaning}</p><blockquote>{note.prompts[1]}</blockquote></details><div className="review-actions"><button onClick={() => onSelect(article, "reading")}>回原文</button><button aria-pressed={progress.reviewed.includes(key)} onClick={() => onChange({ ...progress, reviewed: progress.reviewed.includes(key) ? progress.reviewed.filter((item) => item !== key) : [...progress.reviewed, key] })}>{progress.reviewed.includes(key) ? "✓ 已复习 · 撤销" : "标记已复习"}</button></div></article>)}</div>
+      {visibleWords.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>继续查看（还有 {visibleWords.length - limit} 条）</button>}
+    </>}
+    {tab === "wrong" && <>{!wrong.length && <div className="empty-state"><h2>目前没有待订正的题</h2><p>练习中的错答会收在这里。修改为正确答案后，它会自动移出。</p></div>}<div className="review-grid">{wrong.slice(0, limit).map(({ article, question, answer, correct, index }) => <article className="review-card" key={`${article.id}-${index}`}><small>{article.title} · 第 {index + 1} 题</small><h3>{question.question}</h3><p>上次选择：{answer}</p><details><summary>查看解析</summary><p>参考答案：{correct}</p><p>{question.explanation}</p></details><button className="outline-button" onClick={() => onSelect(article, "practice")}>回到练习订正 →</button></article>)}</div>{wrong.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>查看更多错题</button>}</>}
+    {["active", "saved", "completed"].includes(tab) && (() => {
+      const list = tab === "active" ? active : tab === "completed" ? completed : articles.filter((article) => progress.favorites.includes(article.id));
+      return <>{!list.length && <div className="empty-state"><h2>这里还没有篇目</h2><p>回到学习书房，挑一篇喜欢的开始吧。</p></div>}<div className="review-grid">{list.slice(0, limit).map((article) => <article className="review-card" key={article.id}><small>{article.levelLabel ?? "经典短篇"}</small><h2>{article.title}</h2><p>{article.mission}</p><div className="review-actions"><button onClick={() => onSelect(article, tab === "completed" ? "reading" : undefined)}>{tab === "completed" ? "再读一遍" : "打开篇目"} →</button>{tab === "saved" && <button onClick={() => onFavorite(article.id)}>取消收藏</button>}</div></article>)}</div>{list.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>查看更多篇目</button>}</>;
+    })()}
+    <section className="backup-panel"><div><h2>给学习记录留一份底稿</h2><p>只保存在当前浏览器。清理缓存或换设备前，请先导出；不需要账号，也不会上传。</p></div><div className="backup-actions"><button onClick={exportData}>导出备份</button><button onClick={() => importRef.current?.click()}>导入备份</button><input ref={importRef} hidden type="file" accept="application/json,.json" aria-label="选择学习备份" onChange={(event) => void importData(event.target.files?.[0])} /></div><details className="backup-text"><summary>下载不方便？使用文本备份</summary><p>点击“生成备份文本”后全选复制保存。恢复时粘贴完整备份，再点击恢复；不要分享含私人手记的备份。</p><div className="backup-actions"><button onClick={() => { setBackupText(serializeProgress(progress, articles)); setMessage("已生成备份文本，请全选复制后自行保存。"); }}>生成备份文本</button><button disabled={!backupText.trim()} onClick={() => importText(backupText)}>从文本恢复</button></div><label>备份文本<textarea rows={5} value={backupText} onChange={(event) => { setBackupText(event.target.value); setPendingRestore(null); }} spellCheck={false} onFocus={(event) => event.target.select()} /></label></details><p role="status">{message}</p>{pendingRestore && <div className="confirm-panel" role="alert"><p>准备导入 {Object.keys(pendingRestore.entries).length} 篇记录。确认后将替换本机现有记录，请先备份；取消则保持原样。</p><div className="backup-actions"><button onClick={() => { setPendingRestore(null); setMessage("已取消导入，原记录保持不变。"); }}>取消恢复</button><button onClick={() => { onChange({ ...pendingRestore, view: "study" }); setPendingRestore(null); setMessage("备份已导入。"); }}>确认替换学习记录</button></div></div>}</section>
+  </section>;
+}
