@@ -58,6 +58,7 @@ export default function Home() {
           hintLevel={hintLevel}
           onSelect={(note) => { setSelectedNote(note); setHintLevel(0); setEvidenceSelected([]); setEvidenceChecked(false); setTransferAnswer(null); }}
           onHint={() => setHintLevel((level) => Math.min(level + 1, 3))}
+          onPickLevel={(level) => setHintLevel(level)}
           evidenceSelected={evidenceSelected}
           evidenceChecked={evidenceChecked}
           transferAnswer={transferAnswer}
@@ -127,8 +128,8 @@ function MicroGate() {
   </section>;
 }
 
-function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
-  article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
+function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLevel, evidenceSelected, evidenceChecked, transferAnswer, onToggleEvidence, onCheckEvidence, onTransferAnswer, onPractice, onBack }: {
+  article: Article; selectedNote: WordNote | null; hintLevel: number; onSelect: (note: WordNote) => void; onHint: () => void; onPickLevel: (level: number) => void; evidenceSelected: number[]; evidenceChecked: boolean; transferAnswer: number | null; onToggleEvidence: (index: number) => void; onCheckEvidence: () => void; onTransferAnswer: (index: number) => void; onPractice: () => void; onBack: () => void;
 }) {
   const hintRef = useRef<HTMLElement>(null);
   const lastTermRef = useRef<HTMLButtonElement | null>(null);
@@ -149,6 +150,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
     }
   };
   const promptNames = ["", "第一层 · 看结构和位置", "第二层 · 看前后句", "第三层 · 放回全文主题"];
+  const stuckOptions = ["这个词和前后怎么对应？", "这句话读不通", "不知道整篇在说什么"];
   const evidencePass = selectedNote ? evidenceSelected.length === selectedNote.evidenceAnswer.length && selectedNote.evidenceAnswer.every((index) => evidenceSelected.includes(index)) : false;
   return <section className="reading-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 文章列表</button><span>阅读中 · 点击金色字词获取线索</span></div>
@@ -161,7 +163,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
           return note ? <button key={segmentIndex} className="term" aria-controls="word-hints" aria-pressed={selectedNote?.id === note.id} onClick={(event) => selectTerm(note, event.currentTarget)}>{segment.text}</button> : <span key={segmentIndex}>{segment.text}</span>;
         })}</p>)}</div>
-        <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 金色字词不会马上告诉你答案；先找线索，再收进证据匣。</p></div>
+        <div className="reading-tip"><span>✦</span><p><b>本篇任务：{article.mission}</b> 有不认识的字可以先跳过，先把整句读通；金色字词不会马上告诉你答案，先找线索，再收进证据匣。</p></div>
         <ReadingCompass article={article} />
         <YinYangTrail article={article} key={article.id} />
         <button className="primary-button" onClick={onPractice}>我读完了，去练一练 <span>→</span></button>
@@ -171,6 +173,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, evidenceS
         {selectedNote ? <>
           <div className="hint-head"><div><span>正在推理</span><h2>“{selectedNote.term}”</h2></div><span className={`tag ${selectedNote.category === "积累" ? "memory" : "reason"}`}>{selectedNote.category}</span></div>
           <div className="context-rail" aria-label="语境推理进度"><span className={hintLevel >= 1 ? "lit" : ""}>结构</span><i /><span className={hintLevel >= 2 ? "lit" : ""}>句间</span><i /><span className={hintLevel >= 3 ? "lit" : ""}>篇章</span></div>
+          <div className="stuck-picker"><p>我卡在哪里？</p><div>{stuckOptions.map((item, index) => <button key={item} type="button" className={hintLevel === index + 1 ? "stuck-chip active" : "stuck-chip"} onClick={() => onPickLevel(index + 1)}>{item}</button>)}</div></div>
           {hintLevel === 0 ? <div className="hint-empty"><span>？</span><h3>先不要急着看答案</h3><p>先从结构开始：字词的位置、对应和动作，常常会告诉你方向。</p></div> : <div className="clue"><p>{promptNames[hintLevel]}</p><h3>{selectedNote.prompts[hintLevel - 1]}</h3></div>}
           {hintLevel < 3 ? <button className="outline-button" onClick={onHint}>{hintLevel === 0 ? "领取第一个线索" : "继续寻找线索"} <span>→</span></button> : <>
             <div className="answer"><p>你已找到释义</p><strong>{selectedNote.finalMeaning}</strong><small>接下来，用原文替你的判断作证。</small></div>
