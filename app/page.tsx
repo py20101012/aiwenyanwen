@@ -157,7 +157,7 @@ function Reading({ article, selectedNote, hintLevel, onSelect, onHint, onPickLev
     <div className="progress"><span /><span /><span className="off" /></div>
     <div className="reader-layout">
       <article className="text-card">
-        <div className="article-meta"><span>初级卷 · {article.minutes}分钟</span><span>{article.theme}</span></div>
+        <div className="article-meta"><span>初级卷 · {article.minutes}分钟</span><span>{article.theme}</span><span className="theme-cat">{article.themeCategory}</span></div>
         <h1>{article.title}</h1><p className="source">{article.author}</p>
         <div className="classical-text">{article.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph.map((segment, segmentIndex) => {
           const note = segment.noteId ? article.notes.find((item) => item.id === segment.noteId) : undefined;
