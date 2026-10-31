@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "node scripts/preview.cjs",
     "check:data": "node scripts/check-data.cjs",
-    "check": "pnpm check:data && tsc --noEmit",
+    "check:progress": "node scripts/check-progress.cjs",
+    "check": "pnpm check:data && pnpm check:progress && tsc --noEmit",
     "preview": "node scripts/preview.cjs"
   },
   "dependencies": {

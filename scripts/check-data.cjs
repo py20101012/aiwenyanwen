@@ -40,12 +40,19 @@ for (const article of articles) {
     assert.ok(text.includes(note.term), `${article.id}: term not in source`);
     assert.equal(note.prompts.length, 3);
     assert.equal(new Set(note.evidenceOptions).size, note.evidenceOptions.length);
+    if (article.sourceNumber) {
+      assert.ok(note.evidenceOptions.every(quote => text.includes(quote)), `${article.id}: all evidence choices must be verbatim source`);
+      if (note.category === '积累') assert.ok(note.transfer.text.includes(note.term), `${article.id}: vocabulary transfer must use the target word`);
+    }
     assert.ok(note.evidenceAnswer.length && note.evidenceAnswer.every(i => Number.isInteger(i) && i >= 0 && i < note.evidenceOptions.length));
     assert.equal(new Set(note.transfer.options).size, note.transfer.options.length);
     assert.ok(note.transfer.answer >= 0 && note.transfer.answer < note.transfer.options.length);
   }
   questions += article.questions.length; notes += article.notes.length;
 }
+const extendedQuestions = articles.filter(a => a.level >= 3).flatMap(a => a.questions.slice(3).map(q => q.question));
+assert.equal(extendedQuestions.length, 75);
+assert.ok(new Set(extendedQuestions).size >= 70, 'Advanced questions should be article-specific, not one repeated template');
 const a = articles[0], b = articles[1], n = a.notes[0];
 const progress = emptyProgress(articles);
 progress.entries[a.id] = { ...emptyArticle(), selectedNoteId: n.id, words: { [n.id]: { ...emptyWord(), focus: 3, revealed: true, evidence: n.evidenceAnswer, checked: true, transfer: n.transfer.answer } }, answers: Object.fromEntries(a.questions.map((q, i) => [i, orderOptions(q.options, q.correctIndex, `${a.id}-q${i}`).correctIndex])), completed: true, stage: 'result', facts: a.compass.yang.map((_, i) => i), factsChecked: true, conclusion: 0 };
@@ -72,5 +79,18 @@ assert.deepEqual(cleaned.favorites, [a.id]); assert.equal(cleaned.entries.unknow
 assert.equal(cleaned.entries[b.id].answers[0], 1, 'Other article progress remains independent');
 const revised = structuredClone(articles); revised[0].questions[0].options.reverse();
 assert.notEqual(contentRevision(revised), contentRevision(articles));
-assert.deepEqual(restoreProgress(serializeProgress(progress, articles), revised), emptyProgress(revised));
+const migrated = restoreProgress(serializeProgress(progress, articles), revised);
+assert.deepEqual(migrated.entries[a.id].answers, {});
+assert.equal(migrated.entries[a.id].completed, false);
+assert.deepEqual(migrated.entries[b.id], progress.entries[b.id], 'Only changed article resets; other entries survive');
+assert.deepEqual(migrated.favorites, progress.favorites);
+const { readingMethods } = require('../lib/reading-methods.ts');
+assert.equal(readingMethods.length, 3);
+for (const method of readingMethods) {
+  assert.ok(method.source && method.cue && method.reason);
+  for (const q of [method, method.transfer]) {
+    assert.equal(new Set(q.options).size, q.options.length);
+    assert.ok(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length);
+  }
+}
 console.log(`DATA CHECKS PASSED: ${articles.length} articles, ${notes} notes, ${questions} questions; 4 levels x 25 + 8 classics. Source fidelity, answer mappings, persistence and corrupt-data recovery passed.`);

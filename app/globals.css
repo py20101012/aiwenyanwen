@@ -210,6 +210,55 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .reflection-panel textarea { width: 100%; display: block; resize: vertical; border: 1px solid #bcbfac; border-radius: 3px; background: #fffcf6; padding: 12px; font: 16px/1.7 system-ui,sans-serif; margin-top: 8px; }
 .reflection-panel textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .reflection-panel small { display: block; text-align: right; color: var(--muted); }
+.method-lab { margin: 0 0 42px; border-top: 2px solid #718874; border-bottom: 1px solid var(--line); background: #f2efe3; }
+.method-lab > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 24px; padding: 22px; cursor: pointer; color: var(--forest); }
+.method-lab > summary > span { font: 12px system-ui,sans-serif; color: #88632b; letter-spacing: .12em; }
+.method-lab > summary strong { font: 600 26px/1.6 "KaiTi","STKaiti",serif; }
+.method-lab > summary small { margin-left: auto; font: 12px/1.8 system-ui,sans-serif; color: var(--muted); }
+.method-content { padding: 0 26px 26px; }
+.method-content > .source-notice { margin-top: 0; }
+.concept-pairs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 30px; }
+.concept-pairs h3 { font-size: 25px; margin: 0 0 10px; }
+.concept-pairs strong { font: 600 14px/1.8 system-ui,sans-serif; }
+.concept-pairs p, .concept-pairs blockquote, .method-connection { font: 14px/1.95 system-ui,sans-serif; margin: 12px 0; }
+.concept-pairs blockquote { padding-left: 14px; border-left: 2px solid #bda572; color: #546653; }
+.method-connection { border-top: 1px solid var(--line); padding-top: 20px; margin: 20px 0 28px; }
+.method-lesson { padding-top: 26px; }
+.method-lesson h3 { font-size: 21px; line-height: 1.8; margin: 18px 0 10px; }
+.method-quote { font: 24px/1.9 "KaiTi","STKaiti",serif; color: var(--forest); margin: 18px 0; }
+.method-clue { margin: 15px 0; padding: 12px 0; font: 14px/1.9 system-ui,sans-serif; }
+.method-clue summary { cursor: pointer; color: var(--forest); min-height: 32px; }
+.method-transfer { margin: 24px 0 0; padding: 20px 0; border-top: 1px dashed #b5bba3; }
+.method-transfer blockquote { font: 18px/1.9 "KaiTi","STKaiti",serif; margin: 16px 0; }
+.reading-safety { padding: 13px 15px; margin: 18px 0; background: #f6eddb; border-left: 3px solid #a9864b; color: #66532d; font: 13px/1.9 system-ui,sans-serif; }
+.local-context { padding: 12px 0; border-bottom: 1px solid var(--line); font: 13px/1.8 system-ui,sans-serif; }
+.local-context summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--forest); }
+.local-context blockquote { margin: 12px 0; font: 18px/2 "KaiTi","STKaiti",serif; }
+.classical-text .evidence-lit { background: #e8efd9; box-shadow: -5px 0 #819a68; }
+.evidence-locate { min-height: 44px; width: 100%; margin: 8px 0; color: var(--forest); border: 1px solid #bdc6aa; font: 13px/1.8 system-ui,sans-serif; }
+.evidence-help, .transfer-source { display: block; color: #65745c; font: 12px/1.8 system-ui,sans-serif; margin: 10px 0; }
+.practice-source { background: #fffcf5; border: 1px solid var(--line); padding: 20px 24px; margin: 20px 0 0; }
+.practice-source summary { min-height: 44px; color: var(--forest); cursor: pointer; font: 14px/1.9 system-ui,sans-serif; }
+.practice-source p { font: 22px/2.1 "KaiTi","STKaiti",serif; margin: 16px 0; }
+.result-checkpoint { margin: -18px 0 30px; font: 14px/1.9 system-ui,sans-serif; color: var(--muted); }
+.saved-reflection { white-space: pre-wrap; }
+.recovery-notice { background: #efe7d5; padding: 18px 22px; margin-bottom: 16px; font: 14px/1.9 system-ui,sans-serif; overflow-wrap: anywhere; }
+.recovery-notice h2 { font-size: 22px; }
+.recovery-notice button { border: 1px solid #9aa78b; min-height: 44px; padding: 8px 14px; margin-top: 10px; color: var(--forest); }
+.recovery-notice summary { cursor: pointer; min-height: 44px; }
+.recovery-notice textarea { width: 100%; display: block; min-width: 0; padding: 10px; font: 13px/1.7 monospace; }
+main h1:focus { outline: none; }
+.text-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+@media (max-width: 600px) {
+  .method-lab > summary { padding: 18px 16px; gap: 6px 12px; }
+  .method-lab > summary strong { font-size: 23px; }
+  .method-lab > summary small { width: 100%; margin: 0; }
+  .method-content { padding: 0 16px 20px; }
+  .concept-pairs { grid-template-columns: minmax(0,1fr); gap: 24px; }
+  .method-quote { font-size: 23px; }
+  .method-lesson h3 { font-size: 20px; }
+  .practice-source { padding: 16px; }
+}
 @media (max-width: 960px) {
   .level-path { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .site-header { flex-wrap: wrap; gap: 12px; }
