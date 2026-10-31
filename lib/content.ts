@@ -13,7 +13,14 @@ export type WordNote = {
 };
 
 export type Question = { question: string; options: string[]; correctIndex: number; explanation: string };
-export type ReadingCompass = { stable: string[]; variable: string[]; yang: string[]; yin: string[] };
+export type ReadingCompass = {
+  stable: string[];
+  variable: string[];
+  yang: string[];
+  yin: string[];
+  // 两个针对性干扰项：读起来合理，但原文并不支持。
+  yinDecoys: [string, string];
+};
 
 export type Article = {
   id: string; title: string; author: string; minutes: number; theme: string; summary: string;
@@ -24,7 +31,7 @@ export type Article = {
 export const articles: Article[] = [
   {
     id: "xuruzi", title: "徐孺子赏月", author: "《世说新语·言语》", minutes: 6, theme: "月下巧思",
-    summary: "九岁的徐孺子用人的眼睛说明月亮为什么不能空无一物。", mission: "月亮里少了什么？用文中的比喻把它找回来。", reward: "拾得「观物」墨印", compass: { stable: ["“尝”常表示曾经", "“譬如”可用来打比方"], variable: ["“若令”在这次对话中表示假使"], yang: ["徐孺子九岁时在月下玩", "他用眼睛和瞳子回答问题"], yin: ["这些回答支持他善于观察、聪慧机智" ] },
+    summary: "九岁的徐孺子用人的眼睛说明月亮为什么不能空无一物。", mission: "月亮里少了什么？用文中的比喻把它找回来。", reward: "拾得「观物」墨印", compass: { stable: ["“尝”常表示曾经", "“譬如”可用来打比方"], variable: ["“若令”在这次对话中表示假使"], yang: ["徐孺子九岁时在月下玩", "他用眼睛和瞳子回答问题"], yin: ["这些回答支持他善于观察、聪慧机智" ], yinDecoys: ["他只是照着大人的话重复，没有自己的判断。", "月亮里真的少了一样看得见的东西，他才这样回答。"] },
     paragraphs: [
       [{ text: "徐孺子年九岁，" }, { text: "尝", noteId: "chang" }, { text: "月下戏。" }],
       [{ text: "人语之曰：“" }, { text: "若令", noteId: "ruoling" }, { text: "月中无物，当极明邪？”" }],
@@ -42,7 +49,7 @@ export const articles: Article[] = [
   },
   {
     id: "shouzhudaitu", title: "守株待兔", author: "《韩非子·五蠹》", minutes: 7, theme: "田边的选择",
-    summary: "农夫偶然得到一只兔子后，放下农具等待下一次偶然。", mission: "还原田边发生的事：愿望和事实，到底差在哪里？", reward: "拾得「求证」墨印", compass: { stable: ["古文“走”常表示跑", "“释”常表示放下"], variable: ["“冀”在这里是农夫的希望，不是事实"], yang: ["兔撞树桩而死", "农夫放下农具守着树桩", "兔子没有再出现"], yin: ["故事批评把偶然当必然、荒废耕作的做法"] },
+    summary: "农夫偶然得到一只兔子后，放下农具等待下一次偶然。", mission: "还原田边发生的事：愿望和事实，到底差在哪里？", reward: "拾得「求证」墨印", compass: { stable: ["古文“走”常表示跑", "“释”常表示放下"], variable: ["“冀”在这里是农夫的希望，不是事实"], yang: ["兔撞树桩而死", "农夫放下农具守着树桩", "兔子没有再出现"], yin: ["故事批评把偶然当必然、荒废耕作的做法"], yinDecoys: ["宋人很有耐心，只要守着树桩就一定还能等到兔子。", "这只是一次偶然的记录，故事并没有批评谁。"] },
     paragraphs: [
       [{ text: "宋人有耕田者。田中有株，兔" }, { text: "走", noteId: "zou" }, { text: "触株，折颈而死。" }],
       [{ text: "因" }, { text: "释", noteId: "shi" }, { text: "其耒而守株，" }, { text: "冀", noteId: "ji" }, { text: "复得兔。" }],
@@ -60,8 +67,8 @@ export const articles: Article[] = [
     ],
   },
   {
-    id: "ouyang", title: "欧阳苦读", author: "《欧阳修苦读》", minutes: 8, theme: "荻笔与书灯",
-    summary: "欧阳修家贫无书，却借书、抄书，昼夜不忘读书。", mission: "沿着欧阳修的读书脚印，找出他没有停下来的原因。", reward: "拾得「勤学」墨印", compass: { stable: ["“孤”指幼年丧父", "“惟”常有只、只是的意思"], variable: ["“及”在这里依据时间线判断为等到"], yang: ["母亲以荻画地教字", "欧阳修借书、抄书", "他昼夜忘寝食"], yin: ["这些行动支持他勤奋坚持、主动克服困难"] },
+    id: "ouyang", title: "欧阳苦读", author: "选自「初级」材料（原资料未标出处）", minutes: 8, theme: "荻笔与书灯",
+    summary: "欧阳修家贫无书，却借书、抄书，昼夜不忘读书。", mission: "沿着欧阳修的读书脚印，找出他没有停下来的原因。", reward: "拾得「勤学」墨印", compass: { stable: ["“孤”指幼年丧父", "“惟”常有只、只是的意思"], variable: ["“及”在这里依据时间线判断为等到"], yang: ["母亲以荻画地教字", "欧阳修借书、抄书", "他昼夜忘寝食"], yin: ["这些行动支持他勤奋坚持、主动克服困难"], yinDecoys: ["他家藏书很多，所以不需要向别人借书。", "他读书只是为了讨母亲高兴，自己并不想学。"] },
     paragraphs: [
       [{ text: "欧阳公四岁而" }, { text: "孤", noteId: "gu" }, { text: "，家贫无资。太夫人以荻画地，教以书字。" }],
       [{ text: "多诵古人篇章。" }, { text: "及", noteId: "ji" }, { text: "其稍长，而家无书读，就闾里士人家借而读之，或因而抄录。" }],
@@ -80,7 +87,7 @@ export const articles: Article[] = [
   },
   {
     id: "guanning", title: "管宁割席", author: "《世说新语·德行》", minutes: 7, theme: "一席之辨",
-    summary: "管宁和华歆一同读书，却在两件小事中显出不同的志趣。", mission: "沿着两人的行动线索，判断管宁为何割席。", reward: "拾得「择友」墨印", compass: { stable: ["“废”常表示放下、停止"], variable: ["“子非吾友”要结合两人不同选择理解"], yang: ["管宁面对金子如瓦石", "华歆放下书去看车马", "管宁割席分坐"], yin: ["这些事实支持两人志趣不同的判断"] },
+    summary: "管宁和华歆一同读书，却在两件小事中显出不同的志趣。", mission: "沿着两人的行动线索，判断管宁为何割席。", reward: "拾得「择友」墨印", compass: { stable: ["“废”常表示放下、停止"], variable: ["“子非吾友”要结合两人不同选择理解"], yang: ["管宁面对金子如瓦石", "华歆放下书去看车马", "管宁割席分坐"], yin: ["这些事实支持两人志趣不同的判断"], yinDecoys: ["管宁割席是因为他和华歆争抢那块金子。", "两人志趣其实相同，只是那天心情不好。"] },
     paragraphs: [
       [{ text: "管宁、华歆共园中锄菜。见地有片金，管挥锄与瓦石不异，华捉而掷去之。" }],
       [{ text: "又尝同席读书，有乘轩冕过门者，宁读书如故，歆" }, { text: "废", noteId: "fei" }, { text: "书出观。" }],
@@ -95,7 +102,7 @@ export const articles: Article[] = [
   },
   {
     id: "wangmei", title: "望梅止渴", author: "《世说新语·假谲》", minutes: 6, theme: "行军的梅林",
-    summary: "曹操用一片想象中的梅林，暂时鼓起了口渴士兵的精神。", mission: "找出一句话如何改变了一队人的行动。", reward: "拾得「联想」墨印", compass: { stable: ["“闻”常表示听到"], variable: ["“乘此”要联系前句，指趁着士卒受鼓舞的时机"], yang: ["军队口渴且迷失取水道路", "曹操说前方有梅林", "士卒听后口中生津"], yin: ["曹操巧用联想鼓舞士卒，帮助队伍前进"] },
+    summary: "曹操用一片想象中的梅林，暂时鼓起了口渴士兵的精神。", mission: "找出一句话如何改变了一队人的行动。", reward: "拾得「联想」墨印", compass: { stable: ["“闻”常表示听到"], variable: ["“乘此”要联系前句，指趁着士卒受鼓舞的时机"], yang: ["军队口渴且迷失取水道路", "曹操说前方有梅林", "士卒听后口中生津"], yin: ["曹操巧用联想鼓舞士卒，帮助队伍前进"], yinDecoys: ["曹操真的找到了一片梅林，大家都吃到了梅子。", "士卒不渴了，是因为他们在原地休息了很久。"] },
     paragraphs: [
       [{ text: "魏武行役，失汲道，军皆渴。乃令曰：“前有大梅林，饶子，甘酸，可以解渴。”" }],
       [{ text: "士卒" }, { text: "闻", noteId: "wen" }, { text: "之，口皆出水。乘此得及前源。" }],
@@ -109,7 +116,7 @@ export const articles: Article[] = [
   },
   {
     id: "wuqi", title: "吴起守信", author: "《吕氏春秋》", minutes: 6, theme: "一顿约饭",
-    summary: "朋友失约未到，吴起仍不吃饭等待，直到第二天朋友到来。", mission: "追踪“约定”如何变成一个人的选择。", reward: "拾得「守信」墨印", compass: { stable: ["“期”常表示约定"], variable: ["“待公而食”要联系两人的约定理解"], yang: ["朋友答应回来吃饭", "朋友到晚上没有来", "吴起不吃饭等待"], yin: ["这些行动支持吴起守信用的理解"] },
+    summary: "朋友失约未到，吴起仍不吃饭等待，直到第二天朋友到来。", mission: "追踪“约定”如何变成一个人的选择。", reward: "拾得「守信」墨印", compass: { stable: ["“期”常表示约定"], variable: ["“待公而食”要联系两人的约定理解"], yang: ["朋友答应回来吃饭", "朋友到晚上没有来", "吴起不吃饭等待"], yin: ["这些行动支持吴起守信用的理解"], yinDecoys: ["朋友失约，所以吴起决定以后不再理他。", "吴起不吃饭，是因为他自己忘了吃饭的时间。"] },
     paragraphs: [
       [{ text: "吴起出，遇故人，而止之食。故人曰：“诺，" }, { text: "期", noteId: "qi" }, { text: "返而食。”吴子曰：“待公而食。”" }],
       [{ text: "故人至暮不来，起不食待之。明日早，令人求故人。故人来，方与之食。" }],
@@ -123,7 +130,7 @@ export const articles: Article[] = [
   },
   {
     id: "chenyuanfang", title: "陈太丘与友期行", author: "《世说新语·方正》", minutes: 8, theme: "门前的约定",
-    summary: "朋友失约又责怪陈太丘，七岁的元方用“信”和“礼”作出回应。", mission: "在一场对话中，找出元方判断是非的两条依据。", reward: "拾得「知礼」墨印", compass: { stable: ["“去”常表示离开", "“期”常表示约定"], variable: ["“无信、无礼”是元方针对具体行为作出的判断"], yang: ["朋友过了正午没有到", "朋友责骂陈太丘", "元方指出两件事", "友人下车想拉元方，元方入门没有回头"], yin: ["元方聪慧善辩、懂得信与礼，态度也很坚定"] },
+    summary: "朋友失约又责怪陈太丘，七岁的元方用“信”和“礼”作出回应。", mission: "在一场对话中，找出元方判断是非的两条依据。", reward: "拾得「知礼」墨印", compass: { stable: ["“去”常表示离开", "“期”常表示约定"], variable: ["“无信、无礼”是元方针对具体行为作出的判断"], yang: ["朋友过了正午没有到", "朋友责骂陈太丘", "元方指出两件事", "友人下车想拉元方，元方入门没有回头"], yin: ["元方聪慧善辩、懂得信与礼，态度也很坚定"], yinDecoys: ["元方被朋友责骂以后马上认错，并请对方原谅。", "陈太丘躲开朋友，是因为他害怕对方。"] },
     paragraphs: [
       [{ text: "陈太丘与友期行。期日中，过中不至，太丘舍" }, { text: "去", noteId: "qu" }, { text: "，去后乃至。" }],
       [{ text: "元方时年七岁，门外戏。客问元方：“尊君在不？”答曰：“待君久不至，已去。”" }],
@@ -142,7 +149,7 @@ export const articles: Article[] = [
   },
   {
     id: "jichang", title: "纪昌学射", author: "《列子·汤问》节选", minutes: 7, theme: "不眨眼的练习",
-    summary: "纪昌想学射箭，老师先要求他练好最基础的“不瞬”。", mission: "破解箭术第一关：真正先要练的是什么？", reward: "拾得「基本功」墨印", compass: { stable: ["“善”常表示擅长", "“瞬”指眨眼"], variable: ["“而后可言射”说明学习步骤的先后"], yang: ["飞卫先让纪昌练不眨眼", "纪昌练习两年", "锥尖靠近眼眶也不眨"], yin: ["故事强调学习本领必须先练基本功"] },
+    summary: "纪昌想学射箭，老师先要求他练好最基础的“不瞬”。", mission: "破解箭术第一关：真正先要练的是什么？", reward: "拾得「基本功」墨印", compass: { stable: ["“善”常表示擅长", "“瞬”指眨眼"], variable: ["“而后可言射”说明学习步骤的先后"], yang: ["飞卫先让纪昌练不眨眼", "纪昌练习两年", "锥尖靠近眼眶也不眨"], yin: ["故事强调学习本领必须先练基本功"], yinDecoys: ["纪昌天赋极好，不需要练习也能看准目标。", "飞卫让纪昌先练射箭，是因为箭法比眼力更重要。"] },
     paragraphs: [
       [{ text: "甘蝇，古之" }, { text: "善", noteId: "shan" }, { text: "射者，彀弓而兽伏鸟下。弟子名飞卫，学射于甘蝇，而巧过其师。" }],
       [{ text: "纪昌者，又学射于飞卫。飞卫曰：“尔先学不" }, { text: "瞬", noteId: "shun" }, { text: "，而后可言射矣。”" }],

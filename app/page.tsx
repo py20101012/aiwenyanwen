@@ -192,9 +192,9 @@ function YinYangTrail({ article }: { article: Article }) {
   const [checked, setChecked] = useState(false);
   const [conclusion, setConclusion] = useState<number | null>(null);
   const factReady = facts.length > 0;
-  // 正确答案按篇目轮换位置，避免“阴”的正确项永远在第一项。
+  // 正确答案按篇目轮换位置，避免“阴”的正确项永远在第一项；干扰项按篇目定制。
   const insight = useMemo(() => {
-    const decoys = ["这篇只是在记录一件普通小事", "只要记住每个字的意思就够了"];
+    const decoys = [...article.compass.yinDecoys];
     const rotation = Math.max(0, articles.findIndex((item) => item.id === article.id)) % 3;
     const options = [...decoys];
     options.splice(rotation, 0, article.compass.yin[0]);
