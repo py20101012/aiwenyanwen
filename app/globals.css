@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -98,4 +98,4 @@ button { font: inherit; cursor: pointer; }
   main .article-card { min-height: 0; }
   main .article-card .card-mission { margin-top: 12px; }
 }
-
+.site-footer { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 26px 0 38px; border-top: 1px solid #e6dfd0; color: #8b8474; font: 11px/1.9 system-ui, sans-serif; text-align: center; }.site-footer p { margin: 0; }

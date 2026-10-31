@@ -79,6 +79,11 @@ export default function Home() {
         />
       )}
       {view === "result" && <Result article={article} correct={correct} onAgain={() => chooseArticle(article)} onLibrary={() => setView("library")} />}
+
+      <footer className="site-footer">
+        <p>演示版 · 8 篇内容、字词提示与题目仍在教学审定中，不作为能力测评或正式题库使用。</p>
+        <p>学习进度只保存在当前页面，刷新后会重置；不收集账号与学习记录。</p>
+      </footer>
     </main>
   );
 }

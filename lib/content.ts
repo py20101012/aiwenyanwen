@@ -91,11 +91,11 @@ export const articles: Article[] = [
     id: "guanning", title: "管宁割席", author: "《世说新语·德行》", minutes: 7, theme: "一席之辨", themeCategory: "我与他人",
     summary: "管宁和华歆一同读书，却在两件小事中显出不同的志趣。", mission: "沿着两人的行动线索，判断管宁为何割席。", reward: "拾得「择友」墨印", compass: { stable: ["“废”常表示放下、停止"], variable: ["“子非吾友”要结合两人不同选择理解"], yang: ["管宁面对金子如瓦石", "华歆放下书去看车马", "管宁割席分坐"], yin: ["这些事实支持两人志趣不同的判断"], yinDecoys: ["管宁割席是因为他和华歆争抢那块金子。", "两人志趣其实相同，只是那天心情不好。"] },
     paragraphs: [
-      [{ text: "管宁、华歆共园中锄菜。见地有片金，管挥锄与瓦石不异，华捉而掷去之。" }],
+      [{ text: "管宁、华歆共园中锄菜。见地有片金，管挥锄与瓦石不异，华" }, { text: "捉", noteId: "zhuo" }, { text: "而掷去之。" }],
       [{ text: "又尝同席读书，有乘轩冕过门者，宁读书如故，歆" }, { text: "废", noteId: "fei" }, { text: "书出观。" }],
       [{ text: "宁割席分坐，曰：“子非吾友也。”" }],
     ],
-    notes: [{ id: "fei", term: "废", category: "积累", finalMeaning: "放下", prompts: ["先看它后面跟着“书”：华歆本来正在读书。", "后面是“出观”，说明他停止读书，出去看热闹。", "把动作连起来：“废书出观”就是放下书本出去观看。"], evidencePrompt: "哪一处最直接说明华歆不再读书？", evidenceOptions: ["出观", "乘轩冕过门者", "宁读书如故"], evidenceAnswer: [0], transfer: { text: "废卷而起，迎客于门。", question: "“废卷”表示什么？", options: ["放下书卷", "弄坏书卷", "写完书卷"], answer: 0, reason: "后面“而起”说明先停止了读书动作。" } }],
+    notes: [{ id: "zhuo", term: "捉", category: "推理", finalMeaning: "拾起", prompts: ["先看动作顺序：“捉”后面紧跟“掷去之”，是把它扔出去。", "再看前一句：“见地有片金”——地上有一片金子，人要先去拿它。", "拿了再扔，说明“捉”是拾起，不是现代常说的“抓住”。"], evidencePrompt: "哪一处最能说明“捉”是拾起？", evidenceOptions: ["捉而掷去之", "管挥锄与瓦石不异", "又尝同席读书"], evidenceAnswer: [0], transfer: { text: "童子见道旁遗履，捉而归之。", question: "这里“捉”是什么意思？", options: ["拾起", "抓住", "追赶"], answer: 0, reason: "前面说“道旁遗履”（路边掉落的鞋），后面是“归之”带回去，所以是拾起。" } }, { id: "fei", term: "废", category: "积累", finalMeaning: "放下", prompts: ["先看它后面跟着“书”：华歆本来正在读书。", "后面是“出观”，说明他停止读书，出去看热闹。", "把动作连起来：“废书出观”就是放下书本出去观看。"], evidencePrompt: "哪一处最直接说明华歆不再读书？", evidenceOptions: ["出观", "乘轩冕过门者", "宁读书如故"], evidenceAnswer: [0], transfer: { text: "废卷而起，迎客于门。", question: "“废卷”表示什么？", options: ["放下书卷", "弄坏书卷", "写完书卷"], answer: 0, reason: "后面“而起”说明先停止了读书动作。" } }],
     questions: [
       { question: "华歆“废书出观”是在做什么？", options: ["放下书本去看热闹", "认真继续读书", "去种菜"], correctIndex: 0, explanation: "“废书”是放下书本，“出观”是出去观看。" },
       { question: "管宁为什么割席？", options: ["华歆不是志趣相投的朋友", "席子太小", "他不想读书"], correctIndex: 0, explanation: "华歆面对金子和车马都容易分心，和管宁志趣不同。" },
@@ -106,10 +106,10 @@ export const articles: Article[] = [
     id: "wangmei", title: "望梅止渴", author: "《世说新语·假谲》", minutes: 6, theme: "行军的梅林", themeCategory: "我与社会",
     summary: "曹操用一片想象中的梅林，暂时鼓起了口渴士兵的精神。", mission: "找出一句话如何改变了一队人的行动。", reward: "拾得「联想」墨印", compass: { stable: ["“闻”常表示听到"], variable: ["“乘此”要联系前句，指趁着士卒受鼓舞的时机"], yang: ["军队口渴且迷失取水道路", "曹操说前方有梅林", "士卒听后口中生津"], yin: ["曹操巧用联想鼓舞士卒，帮助队伍前进"], yinDecoys: ["曹操真的找到了一片梅林，大家都吃到了梅子。", "士卒不渴了，是因为他们在原地休息了很久。"] },
     paragraphs: [
-      [{ text: "魏武行役，失汲道，军皆渴。乃令曰：“前有大梅林，饶子，甘酸，可以解渴。”" }],
+      [{ text: "魏武行役，失汲道，军皆渴。乃令曰：“前有大梅林，" }, { text: "饶", noteId: "rao" }, { text: "子，甘酸，可以解渴。”" }],
       [{ text: "士卒" }, { text: "闻", noteId: "wen" }, { text: "之，口皆出水。乘此得及前源。" }],
     ],
-    notes: [{ id: "wen", term: "闻", category: "积累", finalMeaning: "听到", prompts: ["看它后面跟着“之”：士卒得到的是曹操刚才说的话。", "后面“口皆出水”是听到梅子酸甜后产生的反应。", "所以“士卒闻之”是士兵听到这番话。"], evidencePrompt: "哪一处显示士卒接收到了曹操的话？", evidenceOptions: ["口皆出水", "军皆渴", "前有大梅林"], evidenceAnswer: [0], transfer: { text: "闻鼓声，众皆整队。", question: "“闻鼓声”最合适的意思是？", options: ["听到鼓声", "看见鼓声", "制作鼓声"], answer: 0, reason: "“整队”是听到号令后的反应。" } }],
+    notes: [{ id: "rao", term: "饶", category: "推理", finalMeaning: "多、丰盛", prompts: ["看这一句在说梅林的什么：“大梅林，饶子”说的是树上果子。", "后面接“甘酸，可以解渴”——要解一群人的渴，果子数量必须多。", "所以“饶”在这里是果实多、丰盛。"], evidencePrompt: "哪一处支持“饶”表示果实多？", evidenceOptions: ["大梅林，饶子，甘酸，可以解渴", "士卒闻之，口皆出水", "乘此得及前源"], evidenceAnswer: [0], transfer: { text: "秋至谷熟，仓廪饶足。", question: "“饶足”最接近哪种意思？", options: ["充足", "杂乱", "空旷"], answer: 0, reason: "前面说“谷熟”，后面说仓库，写的是粮食充足。" } }, { id: "wen", term: "闻", category: "积累", finalMeaning: "听到", prompts: ["看它后面跟着“之”：士卒得到的是曹操刚才说的话。", "后面“口皆出水”是听到梅子酸甜后产生的反应。", "所以“士卒闻之”是士兵听到这番话。"], evidencePrompt: "哪一处显示士卒接收到了曹操的话？", evidenceOptions: ["口皆出水", "军皆渴", "前有大梅林"], evidenceAnswer: [0], transfer: { text: "闻鼓声，众皆整队。", question: "“闻鼓声”最合适的意思是？", options: ["听到鼓声", "看见鼓声", "制作鼓声"], answer: 0, reason: "“整队”是听到号令后的反应。" } }],
     questions: [
       { question: "士卒“口皆出水”的原因是？", options: ["想到梅子酸甜可以解渴", "已经喝到水", "遇见了大雨"], correctIndex: 0, explanation: "曹操提到甘酸的梅子，激起了士卒对酸味的联想。" },
       { question: "曹操的办法好在哪里？", options: ["巧用联想鼓舞士卒", "真的变出梅子", "让大家停止赶路"], correctIndex: 0, explanation: "这是一种暂时缓解口渴、鼓励继续前进的办法。" },
@@ -121,9 +121,9 @@ export const articles: Article[] = [
     summary: "朋友失约未到，吴起仍不吃饭等待，直到第二天朋友到来。", mission: "追踪“约定”如何变成一个人的选择。", reward: "拾得「守信」墨印", compass: { stable: ["“期”常表示约定"], variable: ["“待公而食”要联系两人的约定理解"], yang: ["朋友答应回来吃饭", "朋友到晚上没有来", "吴起不吃饭等待"], yin: ["这些行动支持吴起守信用的理解"], yinDecoys: ["朋友失约，所以吴起决定以后不再理他。", "吴起不吃饭，是因为他自己忘了吃饭的时间。"] },
     paragraphs: [
       [{ text: "吴起出，遇故人，而止之食。故人曰：“诺，" }, { text: "期", noteId: "qi" }, { text: "返而食。”吴子曰：“待公而食。”" }],
-      [{ text: "故人至暮不来，起不食待之。明日早，令人求故人。故人来，方与之食。" }],
+      [{ text: "故人至暮不来，起不食待之。明日早，令人求故人。故人来，" }, { text: "方", noteId: "fang" }, { text: "与之食。" }],
     ],
-    notes: [{ id: "qi", term: "期", category: "积累", finalMeaning: "约定", prompts: ["看后面“返而食”：朋友答应回来一起吃饭。", "再看吴起的行动：他一直等到朋友来，说明两人有约。", "因此“期返而食”是约定返回后一起吃饭。"], evidencePrompt: "哪一处最能证明吴起认真对待这个约定？", evidenceOptions: ["起不食待之", "吴起出", "明日早"], evidenceAnswer: [0], transfer: { text: "与友期于桥，日暮犹待。", question: "“期于桥”是什么意思？", options: ["约在桥边见面", "路过桥边", "修理桥梁"], answer: 0, reason: "“日暮犹待”表明这是一个约定的见面地点。" } }],
+    notes: [{ id: "fang", term: "方", category: "推理", finalMeaning: "才", prompts: ["看这句的位置：它是全篇最后一句，在“故人来”之后。", "前面写吴起“不食待之”，一直等到朋友来。", "朋友到了才一起吃饭，所以“方”表示“才”。"], evidencePrompt: "哪一处最能体现“方”是“才”？", evidenceOptions: ["故人来，方与之食", "起不食待之", "期返而食"], evidenceAnswer: [0], transfer: { text: "雨止，方出门。", question: "这里“方”是什么意思？", options: ["才", "将要", "刚才"], answer: 0, reason: "先“雨止”再“出门”，是雨停之后才出门。" } }, { id: "qi", term: "期", category: "积累", finalMeaning: "约定", prompts: ["看后面“返而食”：朋友答应回来一起吃饭。", "再看吴起的行动：他一直等到朋友来，说明两人有约。", "因此“期返而食”是约定返回后一起吃饭。"], evidencePrompt: "哪一处最能证明吴起认真对待这个约定？", evidenceOptions: ["起不食待之", "吴起出", "明日早"], evidenceAnswer: [0], transfer: { text: "与友期于桥，日暮犹待。", question: "“期于桥”是什么意思？", options: ["约在桥边见面", "路过桥边", "修理桥梁"], answer: 0, reason: "“日暮犹待”表明这是一个约定的见面地点。" } }],
     questions: [
       { question: "“期返而食”中的“期”是？", options: ["约定", "日期", "期待"], correctIndex: 0, explanation: "朋友答应返回后一起吃饭，是两人的约定。" },
       { question: "吴起如何对待和朋友的约定？", options: ["一直不吃饭等待朋友", "马上自己吃完", "忘记了约定"], correctIndex: 0, explanation: "朋友到晚上还没来，吴起仍然不吃饭等待。" },
