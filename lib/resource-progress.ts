@@ -1,5 +1,8 @@
 import { libraryTexts, examSets } from "./resources";
 import { examPractice } from "./exam-practice";
+import { teachingRevision, teachingTasks } from "./teaching";
+
+export type TeachingEntry = { revision: string; answers: Record<string, number> };
 
 export type ResourceProgress = {
   selectedTextId: string | null;
@@ -8,7 +11,20 @@ export type ResourceProgress = {
   readIds: string[];
   notes: Record<string, string>;
   examAnswers: Record<string, Record<string, number>>;
+  /** New v4 field; existing course/exam progress is not reset by new teaching. */
+  teaching?: Record<string, TeachingEntry>;
 };
+
+export function answerTeaching(current: ResourceProgress, id: string, task: string, answer: number): ResourceProgress {
+  if (!knownIds.has(id)) return current;
+  const tasks = teachingTasks(id);
+  if (!Object.hasOwn(tasks, task)) return current;
+  const definition = tasks[task];
+  if (!definition || !Number.isInteger(answer) || answer < 0 || answer >= definition.options.length) return current;
+  const revision = teachingRevision(id);
+  const prior = current.teaching?.[id];
+  return { ...current, teaching: { ...current.teaching, [id]: { revision, answers: { ...(prior?.revision === revision ? prior.answers : {}), [task]: answer } } } };
+}
 
 export const emptyResources = (): ResourceProgress => ({ selectedTextId: null, selectedExamId: null, bookmarks: [], readIds: [], notes: {}, examAnswers: {} });
 const knownIds = new Set([...libraryTexts, ...examSets].map((item) => item.id));
@@ -28,7 +44,7 @@ export function resourceRevision(id: string): string {
 
 export const resourceRevisions = Object.fromEntries(examSets.map((item) => [item.id, resourceRevision(item.id)]));
 
-export function restoreResources(value: unknown, signatures: unknown): { progress: ResourceProgress; resetIds: string[] } {
+export function restoreResources(value: unknown, signatures: unknown): { progress: ResourceProgress; resetIds: string[]; resetTeachingIds?: string[] } {
   const source = record(value);
   const revisions = record(signatures);
   const progress = emptyResources();
@@ -52,5 +68,24 @@ export function restoreResources(value: unknown, signatures: unknown): { progres
     }
     if (Object.keys(clean).length) progress.examAnswers[set.id] = clean;
   }
-  return { progress, resetIds };
+  const teaching = record(source.teaching);
+  const resetTeachingIds: string[] = [];
+  for (const id of knownIds) {
+    if (!Object.hasOwn(teaching, id)) continue;
+    const entry = record(teaching[id]);
+    const revision = teachingRevision(id);
+    // Old or invalid guide answers must not be graded against changed teaching.
+    if (entry.revision !== revision) { if (Object.keys(record(entry.answers)).length) resetTeachingIds.push(id); continue; }
+    const saved = record(entry.answers);
+    const answers: Record<string, number> = {};
+    for (const [task, definition] of Object.entries(teachingTasks(id))) {
+      const answer = saved[task];
+      if (Object.hasOwn(saved, task) && typeof answer === 'number' && Number.isInteger(answer) && answer >= 0 && answer < definition.options.length) answers[task] = answer;
+    }
+    if (Object.keys(answers).length) {
+      progress.teaching ??= {};
+      progress.teaching[id] = { revision, answers };
+    }
+  }
+  return { progress, resetIds, ...(resetTeachingIds.length ? { resetTeachingIds } : {}) };
 }

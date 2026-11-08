@@ -101,7 +101,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
   if (raw.length > MAX_BACKUP_LENGTH) return failed("invalid", "学习备份超过大小限制，尚未恢复。原始备份未被修改，请保留文件。");
   try {
     const saved = record(JSON.parse(raw));
-    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
+    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
     if (!isRecord(saved.data) || !isRecord(saved.data.entries)) return failed("invalid", "学习备份缺少必要的记录，尚未恢复。原始备份未被修改，请保留文件。");
     const data = record(saved.data);
     const result = emptyProgress(articles);
@@ -157,13 +157,14 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const resources = restoreResources(data.resources, saved.resourceRevisions);
     result.resources = resources.progress;
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
-    const migrated = saved.version < 3 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0;
+    const migrated = saved.version < 4 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length);
     const message = resetArticleIds.length
       ? `已保留收藏、现有篇目的手记与阅读位置；${resetArticleIds.length} 篇记录的课程内容已变更或旧版签名无法核对，其释义揭晓、练习、证据选择、结论及复习标记已重置，需重新学习。其他可核对篇目的记录保持不变。建议保留更新前的备份。`
       : saved.version === 1 ? "旧版学习记录已安全迁移，已核对的篇后和字词练习记录保留。" : "学习记录已恢复。";
     const conclusionMessage = resetConclusionArticleIds.length ? ` ${resetConclusionArticleIds.length} 篇的阴阳选项排列方式已更新，仅重置结论选择，已核对事实及其他答案保留，请重新判断结论。建议保留更新前的备份。` : "";
     const resourceMessage = resources.resetIds.length ? ` ${resources.resetIds.length} 组配套练习已修订，仅重置这几组的答案，名篇与真题的收藏及手记保留。` : saved.version === 2 ? " 已升级书房备份格式，原有课程进度保留。" : "";
-    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds };
+    const teachingMessage = resources.resetTeachingIds?.length ? ` ${resources.resetTeachingIds.length} 项导学有修订，只重置其导学答案；原主问题、收藏和手记不受此项影响。` : saved.version === 3 ? ' 已升级导学备份格式，原有课程、主问题、收藏与手记保留。' : '';
+    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds };
   } catch { return failed("invalid", "学习备份不是有效的记录，尚未恢复。原始备份未被修改，请保留文件。"); }
 }
 
@@ -172,5 +173,5 @@ export function restoreProgress(raw: string | null, articles: Article[]): Progre
 }
 
 export function serializeProgress(data: Progress, articles: Article[]): string {
-  return JSON.stringify({ version: 3, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
+  return JSON.stringify({ version: 4, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
 }

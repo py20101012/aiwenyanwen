@@ -74,12 +74,12 @@ progress.warmup = { step: 2, picked: 0 };
 progress.entries[articles[0].id] = { ...emptyArticle(), stage: 'practice', answers: { 0: 0 }, reflection: { scene: '旧课程手记', reasoning: '', whole: '' } };
 const backup = serializeProgress(progress, articles);
 const envelope = JSON.parse(backup);
-assert.equal(envelope.version, 3);
+assert.equal(envelope.version, 4);
 assert.deepEqual(envelope.resourceRevisions, resourceRevisions);
 const report = restoreProgressWithReport(backup, articles);
 assert.equal(report.canRestore, true);
 assert.equal(report.status, 'restored');
-assert.deepEqual(report.progress, progress, 'v3 preserves all valid resource and course fields');
+assert.deepEqual(report.progress, progress, 'v4 preserves all valid resource and course fields');
 assert.deepEqual(report.resetResourceIds, []);
 for (const view of ['texts', 'exams']) {
   const viewed = { ...progress, view };
@@ -187,4 +187,4 @@ assert.deepEqual(restoreResources(ownContainer, resourceRevisions).progress.exam
 const inheritedSignatures = Object.create({ [firstExam.id]: resourceRevisions[firstExam.id] });
 assert.deepEqual(restoreResources({ examAnswers: { [firstExam.id]: { [firstQuestion.id]: 0 } } }, inheritedSignatures).resetIds, [firstExam.id]);
 
-console.log('RESOURCE PROGRESS CHECKS PASSED: 51 original exercises with exact excerpt evidence; v2-to-v3 course preservation; resource bookmarks, reads, notes, selections and original-index answers round-trip; per-group revisions; invalid/prototype payload filtering; texts/exams navigation restoration.');
+console.log('RESOURCE PROGRESS CHECKS PASSED: 51 self-authored exercises with exact excerpt evidence; v2-to-v4 course preservation; resource bookmarks, reads, notes, selections and original-index answers round-trip; per-group revisions; invalid/prototype payload filtering; texts/exams navigation restoration.');
