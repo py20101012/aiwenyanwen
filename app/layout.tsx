@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "文言小径｜四级语境学习",
-  description: "从启蒙到拔高，100 篇梯度练习与 8 篇经典短文。读全文、找线索、用证据推理，在本机保存学习与复习记录。",
+  title: "文言小径｜读古文，见天地",
+  description: "四级语境学习、84 篇名篇选读与 17 组真题研读。读全文、找线索、用证据推理；收藏、配套练习与手记保存在本机。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

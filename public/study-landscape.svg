@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="480" viewBox="0 0 660 480" fill="none">
+  <title>循着书页间的小径，走进山水书院</title>
+  <desc>原创矢量插画：远山、云水、朱色太阳，一本展开的书化作通往临水书亭的小径。</desc>
+  <defs>
+    <linearGradient id="mist" x1="330" y1="50" x2="330" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#E9EFE3"/><stop offset="1" stop-color="#F7F7F2"/></linearGradient>
+    <linearGradient id="hill" x1="408" y1="143" x2="356" y2="320" gradientUnits="userSpaceOnUse"><stop stop-color="#A2B59F"/><stop offset="1" stop-color="#D8E1CC"/></linearGradient>
+    <linearGradient id="water" x1="357" y1="292" x2="357" y2="401" gradientUnits="userSpaceOnUse"><stop stop-color="#E1EAE1"/><stop offset="1" stop-color="#F2F4E9"/></linearGradient>
+    <linearGradient id="paper" x1="218" y1="304" x2="268" y2="409" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFEF8"/><stop offset="1" stop-color="#EDE9D7"/></linearGradient>
+    <clipPath id="scenery"><path d="M91 284C71 229 91 169 143 128C194 87 252 48 322 54C388 59 430 102 483 120C535 137 591 169 598 224C605 280 575 337 521 367C465 399 414 415 339 410C261 405 223 405 169 376C123 351 106 326 91 284Z"/></clipPath>
+  </defs>
+  <path d="M91 284C71 229 91 169 143 128C194 87 252 48 322 54C388 59 430 102 483 120C535 137 591 169 598 224C605 280 575 337 521 367C465 399 414 415 339 410C261 405 223 405 169 376C123 351 106 326 91 284Z" fill="url(#mist)"/>
+  <circle cx="447" cy="115" r="39" fill="#DEB59A"/>
+  <circle cx="447" cy="115" r="31" stroke="#E9C9B1" stroke-width=".7"/>
+  <g clip-path="url(#scenery)">
+    <path d="M65 260L142 181L175 215L218 145L254 180L285 131L326 177L348 151L390 218L418 192L475 250L531 184L603 251V350H65Z" fill="#DCE5D4"/>
+    <path d="M103 269L187 213L215 232L268 167L301 197L337 140L372 181L399 159L451 229L482 211L535 262L579 245L620 284V350H103Z" fill="#C7D5BF"/>
+    <path d="M267 272C283 246 304 231 316 207L337 164L351 187L363 189L380 221L398 213L427 244L445 239L489 278L542 278L577 300L547 330H250L267 272Z" fill="url(#hill)"/>
+    <path d="M337 164L342 208L327 239L336 253M351 187L348 216L365 246M398 213L389 244L411 267M445 239L434 257L451 282" stroke="#8FA68D" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+    <path d="M101 296C185 277 220 285 284 282C345 279 382 291 438 285C503 278 556 284 609 302V420H73L101 296Z" fill="url(#water)"/>
+    <path d="M129 287C162 273 209 273 238 282C263 290 283 288 316 286C341 283 356 289 372 298C329 302 300 309 262 312C217 318 168 311 129 300V287Z" fill="#B7C9AC"/>
+    <path d="M407 308C444 291 491 296 523 308C552 320 577 315 603 318L618 335C591 342 557 348 519 343C484 339 459 326 407 329L407 308Z" fill="#BDD0B3"/>
+    <path d="M397 319C440 317 457 322 479 328" stroke="#95B398" stroke-width="1" stroke-linecap="round"/>
+    <path d="M376 339H432M398 345H460M327 355H401M477 357H506M287 369H347M396 379H449M231 342H268" stroke="#B2C9BC" stroke-width="1" stroke-linecap="round"/>
+    <path d="M274 311C318 310 321 319 303 330C284 342 286 351 310 359C334 367 364 365 366 382C368 398 339 410 335 420" stroke="#FDFBF0" stroke-width="12" stroke-linecap="round"/>
+    <path d="M274 311C318 310 321 319 303 330C284 342 286 351 310 359C334 367 364 365 366 382C368 398 339 410 335 420" stroke="#D6DCC2" stroke-width=".8" stroke-dasharray="2 5"/>
+    <path d="M493 147C514 145 535 148 544 151M484 153C512 152 544 156 562 160M171 188C188 185 209 187 223 190" stroke="#F6F8EF" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g opacity=".8" stroke="#B7C9AD" stroke-linecap="round">
+    <path d="M143 104H210M160 97H235M479 88H508M484 82H525"/>
+    <path d="M548 362H590M558 367H578M100 333H137M94 339H122" stroke-width=".8"/>
+  </g>
+  <g stroke="#7D9477" stroke-width="1.2" stroke-linecap="round">
+    <path d="M382 98Q390 91 398 98Q406 90 414 96"/>
+    <path d="M361 113Q366 108 372 111Q377 106 382 109" stroke-width="1"/>
+  </g>
+  <!-- 水边书亭与书灯 -->
+  <ellipse cx="475" cy="303" rx="58" ry="8" fill="#9DB493" opacity=".22"/>
+  <path d="M431 300H515L522 306H424L431 300Z" fill="#B3BBA0"/>
+  <path d="M439 258V298M507 258V298" stroke="#668366" stroke-width="4"/>
+  <path d="M448 258V296M498 258V296" stroke="#9AAB8C" stroke-width="2"/>
+  <path d="M434 296H512M440 282H465M485 282H507" stroke="#839A79" stroke-width="2"/>
+  <path d="M472 222C465 234 448 245 426 251C442 256 493 257 520 250C499 243 481 233 472 222Z" fill="#54745C"/>
+  <path d="M426 251C442 256 493 257 520 250" stroke="#355C46" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M472 226C464 239 452 247 441 250M472 226C480 238 491 246 504 250M472 226V252" stroke="#8DA18A" stroke-width=".8"/>
+  <path d="M472 220V225" stroke="#527356" stroke-width="2" stroke-linecap="round"/>
+  <path d="M456 275H487M461 276V290M483 276V290" stroke="#9E9A72" stroke-width="2"/>
+  <path d="M464 273L473 271L481 273L473 275L464 273Z" fill="#FCF8DE"/>
+  <circle cx="479" cy="263" r="3.5" fill="#687A61"/>
+  <path d="M478 267C475 267 475 272 475 276V288H483L482 275L481 269L478 267Z" fill="#9C644C"/>
+  <path d="M479 270L473 273" stroke="#9C644C" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M444 257V263" stroke="#AD845E" stroke-width=".8"/>
+  <rect x="441" y="262" width="6" height="9" rx="2.5" fill="#D6B27A"/>
+  <!-- 山石与松枝 -->
+  <path d="M547 302L550 261L543 243M550 280L565 263M546 255L530 239M550 270L536 258" stroke="#79906B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M520 243C520 233 532 228 542 233C547 229 556 230 557 237C565 241 560 248 550 249H529C521 248 518 247 520 243Z" fill="#7D9B74"/>
+  <path d="M551 260C554 252 565 249 573 254C578 252 586 257 584 262C589 266 581 271 573 270H557C550 269 547 266 551 260Z" fill="#8CA67C"/>
+  <path d="M526 262C524 255 531 251 538 254C547 251 555 259 548 264C543 268 531 268 526 262Z" fill="#92AC81"/>
+  <path d="M531 308L537 298L545 296L554 304L566 306L566 311H525L531 308Z" fill="#96AC8C"/>
+  <path d="M537 298L540 304L535 309M545 296L549 305" stroke="#7F9975" stroke-width=".8"/>
+  <!-- 书页化作前景小径 -->
+  <ellipse cx="225" cy="410" rx="128" ry="14" fill="#B9C3A9" opacity=".16"/>
+  <path d="M106 349L214 330L333 368L326 413L215 391L111 403L106 349Z" fill="#54775B"/>
+  <path d="M111 345L215 326L331 364L325 408L215 386L116 397L111 345Z" fill="#D7D6BC"/>
+  <path d="M114 341C151 331 183 325 215 331L215 384C183 378 151 384 118 392L114 341Z" fill="#F7F5E7" stroke="#CFD1B6" stroke-width=".8"/>
+  <path d="M215 331C255 336 288 349 327 361L321 402C281 390 251 382 215 384V331Z" fill="url(#paper)" stroke="#CFD1B6" stroke-width=".8"/>
+  <path d="M215 331V384" stroke="#AEB79B" stroke-width="1"/>
+  <path d="M129 351C152 344 176 340 198 341M130 360C154 353 176 349 198 350M131 369C153 362 177 358 198 359M132 378C150 373 167 370 184 369" stroke="#B5BDA0" stroke-width="1" stroke-linecap="round"/>
+  <path d="M232 346C259 350 280 358 311 367M232 355C258 359 279 367 310 376M232 365C255 368 275 375 303 383" stroke="#B5BDA0" stroke-width="1" stroke-linecap="round"/>
+  <path d="M116 398C150 391 182 385 215 390C251 388 282 398 324 410M115 402C150 396 183 389 215 394C251 392 281 402 325 414" stroke="#8E9E7F" stroke-width=".7"/>
+  <path d="M251 394L247 418L254 414L259 420L262 397" fill="#B8644C"/>
+  <path d="M109 348L112 400" stroke="#73916F" stroke-width="2"/>
+  <!-- 近景芦苇与细节 -->
+  <g stroke="#A7B490" stroke-linecap="round">
+    <path d="M380 417L384 385M383 402L393 390M383 408L374 396M396 421L400 395" stroke-width="1.2"/>
+    <path d="M383 385C380 380 381 375 384 372C386 377 387 382 383 385ZM400 395C397 390 397 385 401 381C404 386 403 392 400 395Z" fill="#BDC4A4" stroke="none"/>
+  </g>
+  <path d="M168 282L174 279L183 284L178 286L168 282Z" fill="#9BAC8D"/>
+  <path d="M203 294L209 291L217 294L211 297L203 294Z" fill="#B1C1A1"/>
+  <g fill="#C7C9AE"><circle cx="352" cy="432" r="1.3"/><circle cx="362" cy="428" r="1"/><circle cx="98" cy="298" r="1"/><circle cx="578" cy="183" r="1.2"/><circle cx="190" cy="105" r="1"/></g>
+  <rect x="577" y="113" width="18" height="32" rx="2" fill="#B9654E" opacity=".9"/>
+  <path d="M581 118H591M582 121V126M590 121V126M582 129H590M582 132V139M590 132V139M585 134H588M585 137H588" stroke="#F7E8CC" stroke-width=".8" stroke-linecap="round"/>
+</svg>

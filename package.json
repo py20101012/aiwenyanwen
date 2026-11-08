@@ -8,7 +8,9 @@
     "start": "node scripts/preview.cjs",
     "check:data": "node scripts/check-data.cjs",
     "check:progress": "node scripts/check-progress.cjs",
-    "check": "pnpm check:data && pnpm check:progress && tsc --noEmit",
+    "check:resources": "node scripts/check-resources.cjs",
+    "check:resource-progress": "node scripts/check-resource-progress.cjs",
+    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && tsc --noEmit",
     "preview": "node scripts/preview.cjs"
   },
   "dependencies": {

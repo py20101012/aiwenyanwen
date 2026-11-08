@@ -1,7 +1,8 @@
 import type { Article } from "./content";
+import { emptyResources, restoreResources, resourceRevisions, type ResourceProgress } from "./resource-progress";
 
 export const STORAGE_KEY = "wenyan-path-progress-v1";
-export type View = "library" | "study" | "reading" | "practice" | "result";
+export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams";
 export type WordProgress = { focus: number; revealed: boolean; evidence: number[]; checked: boolean; transfer: number | null };
 export type ArticleProgress = {
   selectedNoteId: string | null;
@@ -14,10 +15,10 @@ export type ArticleProgress = {
   conclusion: number | null;
   reflection: { scene: string; reasoning: string; whole: string };
 };
-export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null } };
+export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress };
 export const emptyWord = (): WordProgress => ({ focus: 0, revealed: false, evidence: [], checked: false, transfer: null });
 export const emptyArticle = (): ArticleProgress => ({ selectedNoteId: null, words: {}, answers: {}, completed: false, stage: "reading", facts: [], factsChecked: false, conclusion: null, reflection: { scene: "", reasoning: "", whole: "" } });
-export const emptyProgress = (articles: Article[]): Progress => ({ view: "library", articleId: articles[0]?.id ?? "", entries: {}, favorites: [], reviewed: [], warmup: { step: 0, picked: null } });
+export const emptyProgress = (articles: Article[]): Progress => ({ view: "library", articleId: articles[0]?.id ?? "", entries: {}, favorites: [], reviewed: [], warmup: { step: 0, picked: null }, resources: emptyResources() });
 
 // 保留原算法以识别已经上线的 v1 备份，不要修改此函数的签名规则。
 export function contentRevision(articles: Article[]): string {
@@ -85,6 +86,7 @@ export type RestoreReport = {
   resetArticleIds: string[];
   resetConclusionArticleIds: string[];
   removedArticleCount: number;
+  resetResourceIds: string[];
 };
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -94,12 +96,12 @@ const indices = (value: unknown, size: number): number[] => Array.isArray(value)
 
 export function restoreProgressWithReport(raw: string | null, articles: Article[]): RestoreReport {
   const fallback = emptyProgress(articles);
-  const failed = (status: RestoreReport["status"], message: string): RestoreReport => ({ progress: fallback, status, canRestore: false, message, resetArticleIds: [], resetConclusionArticleIds: [], removedArticleCount: 0 });
+  const failed = (status: RestoreReport["status"], message: string): RestoreReport => ({ progress: fallback, status, canRestore: false, message, resetArticleIds: [], resetConclusionArticleIds: [], removedArticleCount: 0, resetResourceIds: [] });
   if (!raw) return failed("empty", "");
   if (raw.length > MAX_BACKUP_LENGTH) return failed("invalid", "学习备份超过大小限制，尚未恢复。原始备份未被修改，请保留文件。");
   try {
     const saved = record(JSON.parse(raw));
-    if (saved.version !== 1 && saved.version !== 2) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
+    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
     if (!isRecord(saved.data) || !isRecord(saved.data.entries)) return failed("invalid", "学习备份缺少必要的记录，尚未恢复。原始备份未被修改，请保留文件。");
     const data = record(saved.data);
     const result = emptyProgress(articles);
@@ -135,7 +137,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
       entry.facts = compatible ? indices(source.facts, article.compass.yang.length) : [];
       entry.factsChecked = compatible && entry.facts.length > 0 && entry.facts.length === article.compass.yang.length && source.factsChecked === true;
       const previousConclusion = entry.factsChecked ? index(source.conclusion, 3) : null;
-      if (saved.version === 2 && saved.conclusionOrderRevision === CONCLUSION_ORDER_REVISION) entry.conclusion = previousConclusion;
+      if (saved.version >= 2 && saved.conclusionOrderRevision === CONCLUSION_ORDER_REVISION) entry.conclusion = previousConclusion;
       else if (previousConclusion !== null) resetConclusionArticleIds.push(article.id);
       const reflection = record(source.reflection);
       for (const key of ["scene", "reasoning", "whole"] as const) entry.reflection[key] = typeof reflection[key] === "string" ? reflection[key].slice(0, 1000) : "";
@@ -149,16 +151,19 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const validNoteKeys = new Set(noteKeys);
     result.reviewed = Array.isArray(data.reviewed) ? [...new Set(data.reviewed.filter((key): key is string => typeof key === "string" && validNoteKeys.has(key)))] : [];
     const active = result.entries[result.articleId];
-    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
+    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
     const warmup = record(data.warmup);
-    result.warmup = { step: index(warmup.step, 3) ?? 0, picked: legacyCompatible || knownLegacy !== null || saved.version === 2 && saved.warmupRevision === WARMUP_REVISION ? index(warmup.picked, 3) : null };
+    result.warmup = { step: index(warmup.step, 3) ?? 0, picked: legacyCompatible || knownLegacy !== null || saved.version >= 2 && saved.warmupRevision === WARMUP_REVISION ? index(warmup.picked, 3) : null };
+    const resources = restoreResources(data.resources, saved.resourceRevisions);
+    result.resources = resources.progress;
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
-    const migrated = saved.version === 1 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0;
+    const migrated = saved.version < 3 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0;
     const message = resetArticleIds.length
       ? `已保留收藏、现有篇目的手记与阅读位置；${resetArticleIds.length} 篇记录的课程内容已变更或旧版签名无法核对，其释义揭晓、练习、证据选择、结论及复习标记已重置，需重新学习。其他可核对篇目的记录保持不变。建议保留更新前的备份。`
       : saved.version === 1 ? "旧版学习记录已安全迁移，已核对的篇后和字词练习记录保留。" : "学习记录已恢复。";
     const conclusionMessage = resetConclusionArticleIds.length ? ` ${resetConclusionArticleIds.length} 篇的阴阳选项排列方式已更新，仅重置结论选择，已核对事实及其他答案保留，请重新判断结论。建议保留更新前的备份。` : "";
-    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount };
+    const resourceMessage = resources.resetIds.length ? ` ${resources.resetIds.length} 组配套练习已修订，仅重置这几组的答案，名篇与真题的收藏及手记保留。` : saved.version === 2 ? " 已升级书房备份格式，原有课程进度保留。" : "";
+    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds };
   } catch { return failed("invalid", "学习备份不是有效的记录，尚未恢复。原始备份未被修改，请保留文件。"); }
 }
 
@@ -167,5 +172,5 @@ export function restoreProgress(raw: string | null, articles: Article[]): Progre
 }
 
 export function serializeProgress(data: Progress, articles: Article[]): string {
-  return JSON.stringify({ version: 2, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, data });
+  return JSON.stringify({ version: 3, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
 }
