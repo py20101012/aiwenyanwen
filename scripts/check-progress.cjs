@@ -159,7 +159,7 @@ const corrupt = JSON.parse(backup);
 const entry = corrupt.data.entries[first.id];
 entry.answers = { 0: 99, 1: -1, 2: '0', 999: 0 };
 entry.facts = [999, -1, '0'];
-entry.words[note.id] = { focus: 999, revealed: false, evidence: [0, 0, -1, '0', 99], checked: true, transfer: 0 };
+entry.words[note.id] = { focus: 999, revealed: false, evidence: [-1, '0', 99], checked: true, transfer: 0 };
 entry.reflection = { scene: '文'.repeat(20000), reasoning: 123, whole: '<script>doNotExecute()</script>' };
 entry.selectedNoteId = 'no-such-note';
 corrupt.data.entries.unknown = { completed: true };
@@ -183,6 +183,17 @@ assert.deepEqual(cleaned.reviewed, [progress.reviewed[0]]);
 assert.equal(cleaned.entries.unknown, undefined);
 assert.deepEqual(cleaned.entries[second.id], progress.entries[second.id]);
 assert.deepEqual(cleaned.warmup, { step: 0, picked: null });
+
+// Evidence can be attempted before revealing a meaning; selected relevant facts
+// do not require ticking every supplied fact. Both survive refresh and export.
+const independentAttempt = structuredClone(progress);
+independentAttempt.entries[first.id].words[note.id].revealed = false;
+const severalFacts = articles.find(article => article.compass.yang.length > 1);
+assert.ok(severalFacts);
+independentAttempt.entries[severalFacts.id] = { ...fullEntry(severalFacts), facts: [0] };
+assert.deepEqual(restoreProgress(serializeProgress(independentAttempt, articles), articles), independentAttempt);
+assert.equal(independentAttempt.entries[first.id].words[note.id].checked, true);
+assert.equal(independentAttempt.entries[severalFacts.id].factsChecked, true);
 
 const polluted = JSON.parse(backup);
 polluted.data.entries = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}');

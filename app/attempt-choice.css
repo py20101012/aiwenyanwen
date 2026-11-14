@@ -1,0 +1,35 @@
+.attempt-choice { min-width: 0; color: var(--ink, #203b34); font: 15px/1.85 var(--sans, sans-serif); }
+.attempt-options { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.attempt-option { display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 50px; margin: 0; padding: 13px 15px; border: 1px solid #ccd8ca; border-radius: 8px; color: #294337; background: #fffffc; cursor: pointer; touch-action: manipulation; }
+.attempt-option:hover { background: #f0f5eb; border-color: #9db696; }
+.attempt-option.is-selected { border-color: #5c8158; background: #eaf2e3; box-shadow: inset 3px 0 #5c8158; }
+.attempt-option input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; opacity: 0; }
+.attempt-letter { display: grid; place-items: center; flex: 0 0 24px; min-height: 26px; border: 1px solid #bdcdb8; border-radius: 4px; color: #4b6845; background: #f0f4e9; font-size: 13px; line-height: 1.4; }
+.attempt-option.is-selected .attempt-letter { color: #fffef4; background: #4c6e43; border-color: #4c6e43; }
+.attempt-option input:focus-visible + .attempt-letter { outline: 3px solid #a37d3b; outline-offset: 4px; }
+.attempt-option-text { min-width: 0; overflow-wrap: anywhere; }
+.attempt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 15px; }
+.attempt-choice button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font: inherit; touch-action: manipulation; }
+.attempt-choice .attempt-confirm { padding: 9px 16px; border: 1px solid #375a3f; border-radius: 6px; color: #fffdf4; background: #375a3f; font-size: 14px; }
+.attempt-choice .attempt-locate, .attempt-choice .attempt-cancel, .attempt-choice .attempt-retry { padding: 7px 4px; border: 0; color: #4c6847; background: transparent; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.attempt-choice button:disabled { opacity: 1; background: #e4e6df; color: #59675b; border-color: #c9d0c1; cursor: not-allowed; }
+.attempt-choice button:focus-visible { outline: 3px solid #a37d3b; outline-offset: 3px; }
+.attempt-choice .attempt-help { margin: 9px 0 0; color: #61705b; font-size: 13px; }
+.attempt-help > span { color: #80623a; }
+.attempt-feedback { margin-top: 15px; padding: 15px 17px; border: 1px solid #bdcdb3; border-radius: 8px; background: #f0f5e9; overflow-wrap: anywhere; }
+.attempt-feedback.needs-review { border-color: #d4c19e; background: #fff8e9; }
+.attempt-feedback > strong { display: block; margin-bottom: 7px; font-size: 15px; }
+.attempt-explanation { font-size: 15px; }
+.attempt-explanation > :first-child { margin-top: 0; }
+.attempt-explanation > :last-child { margin-bottom: 0; }
+.attempt-choice .attempt-boundary { margin: 9px 0 3px; color: #627059; font-size: 13px; }
+.attempt-choice-unavailable { padding: 12px 15px; color: #715b39; background: #fff7e7; border: 1px solid #d9c5a3; border-radius: 6px; }
+.attempt-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 640px) {
+  .attempt-option { min-height: 52px; gap: 10px; padding: 12px; font-size: 15px; }
+  .attempt-choice button { min-height: 46px; }
+  .attempt-feedback { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attempt-choice *, .attempt-choice *::before, .attempt-choice *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

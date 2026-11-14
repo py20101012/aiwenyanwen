@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./scholar-theme.css";
 
 export const metadata: Metadata = {
   title: "文言小径｜读古文，见天地",

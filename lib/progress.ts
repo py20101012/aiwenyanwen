@@ -126,7 +126,8 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
         const word = record(words[note.id]);
         const evidence = compatible ? indices(word.evidence, note.evidenceOptions.length) : [];
         const revealed = compatible && word.revealed === true;
-        const checked = compatible && revealed && evidence.length > 0 && word.checked === true;
+        // 可以先尝试证据，再核对释义；两种学习动作不互为前置条件。
+        const checked = compatible && evidence.length > 0 && word.checked === true;
         const evidencePass = checked && evidence.length === note.evidenceAnswer.length && note.evidenceAnswer.every((item) => evidence.includes(item));
         entry.words[note.id] = { focus: index(word.focus, 4) ?? 0, revealed, evidence, checked, transfer: evidencePass ? index(word.transfer, note.transfer.options.length) : null };
       }
@@ -136,7 +137,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
       entry.completed = compatible && source.completed === true && article.questions.length > 0 && Object.keys(entry.answers).length === article.questions.length;
       entry.stage = source.stage === "practice" ? "practice" : source.stage === "result" && entry.completed ? "result" : "reading";
       entry.facts = compatible ? indices(source.facts, article.compass.yang.length) : [];
-      entry.factsChecked = compatible && entry.facts.length > 0 && entry.facts.length === article.compass.yang.length && source.factsChecked === true;
+      entry.factsChecked = compatible && entry.facts.length > 0 && source.factsChecked === true;
       const previousConclusion = entry.factsChecked ? index(source.conclusion, 3) : null;
       if (saved.version >= 2 && saved.conclusionOrderRevision === CONCLUSION_ORDER_REVISION) entry.conclusion = previousConclusion;
       else if (previousConclusion !== null) resetConclusionArticleIds.push(article.id);

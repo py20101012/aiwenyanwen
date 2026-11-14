@@ -1,0 +1,236 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+
+// Test-only transpilation and alias resolution. No browser/dependencies/network,
+// filesystem edits or production exports are required to inspect local components.
+// SSR and the hook scheduler verify rendered content and callback contracts, not
+// browser layout, DOM focus or native radio keyboard behaviour.
+const root = path.resolve(__dirname, '..');
+const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true };
+const originalRequire = Module.prototype.require;
+Module.prototype.require = function (request) {
+  return originalRequire.call(this, request.startsWith('@/') ? path.join(root, request.slice(2)) : request);
+};
+for (const extension of ['.ts', '.tsx']) require.extensions[extension] = (loaded, filename) => loaded._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions }).outputText, filename);
+require.extensions['.css'] = () => {};
+
+const componentCode = new Map();
+function componentModule(relative, names = [], mockReact) {
+  const filename = path.join(root, relative);
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  if (mockReact) loaded.require = request => request === 'react' ? mockReact : Module.prototype.require.call(loaded, request);
+  const key = `${relative}:${names.join(',')}`;
+  if (!componentCode.has(key)) {
+    const source = fs.readFileSync(filename, 'utf8') + (names.length ? `\nexport { ${names.join(', ')} };` : '');
+    componentCode.set(key, ts.transpileModule(source, { compilerOptions }).outputText);
+  }
+  loaded._compile(componentCode.get(key), filename);
+  return loaded.exports;
+}
+const markup = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
+const escaped = text => markup('span', { children: text }).slice(6, -7);
+const occurrences = (text, part) => text.split(part).length - 1;
+const noop = () => {};
+function nodes(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return [];
+  if (Array.isArray(node)) return node.flatMap(nodes);
+  return typeof node === 'object' ? [node, ...nodes(node.props?.children)] : [];
+}
+const textOf = node => node === null || node === undefined || typeof node === 'boolean' ? '' : Array.isArray(node) ? node.map(textOf).join('') : typeof node === 'object' ? textOf(node.props?.children) : String(node);
+
+// Parent-only hook harness: child AttemptChoice remains an actual React element,
+// so this checks the exact options/callbacks supplied by the integration. Its own
+// draft/confirmation handlers are exercised by check-attempt-choice.cjs.
+function makeHarness(relative, name, initialProps) {
+  const slots = [];
+  let cursor = 0, changed = false, effects = [], tree, props = initialProps;
+  const sameDeps = (left, right) => left && right && left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
+  const hooks = {
+    ...React,
+    useState(initial) {
+      const index = cursor++;
+      if (!slots[index]) slots[index] = { value: typeof initial === 'function' ? initial() : initial };
+      return [slots[index].value, next => {
+        const value = typeof next === 'function' ? next(slots[index].value) : next;
+        if (!Object.is(value, slots[index].value)) { slots[index].value = value; changed = true; }
+      }];
+    },
+    useMemo(factory, deps) {
+      const index = cursor++;
+      if (!slots[index] || !sameDeps(slots[index].deps, deps)) slots[index] = { value: factory(), deps };
+      return slots[index].value;
+    },
+    useRef(initial) { const index = cursor++; if (!slots[index]) slots[index] = { current: initial }; return slots[index]; },
+    useEffect(effect, deps) {
+      const index = cursor++, previous = slots[index];
+      if (!previous || !sameDeps(previous.deps, deps)) {
+        slots[index] = { deps, cleanup: previous?.cleanup };
+        effects.push(() => { slots[index].cleanup?.(); slots[index].cleanup = effect(); });
+      }
+    },
+  };
+  const Component = componentModule(relative, [name], hooks)[name];
+  const api = {
+    render() {
+      let turns = 0;
+      do {
+        assert.ok(++turns < 20, `${name} must settle without an effect loop`);
+        cursor = 0; changed = false; effects = []; tree = Component(props);
+        for (const effect of effects) effect();
+      } while (changed);
+      return tree;
+    },
+    update(next) { props = { ...props, ...next }; return api.render(); },
+    find(predicate) { return nodes(tree).find(predicate); },
+    all(predicate) { return nodes(tree).filter(predicate); },
+    unmount() { for (const slot of slots) slot?.cleanup?.(); },
+  };
+  api.render();
+  return api;
+}
+
+const { articles } = require('../lib/content.ts');
+const { emptyArticle } = require('../lib/progress.ts');
+const { orderOptions } = require('../lib/option-order.ts');
+const { AttemptChoice } = require('../app/attempt-choice.tsx');
+const { Practice, Reading } = componentModule('app/page.tsx', ['Practice', 'Reading']);
+const { ExamTraining } = componentModule('app/resources.tsx', ['ExamTraining']);
+const { examSets } = require('../lib/resources.ts');
+const { examPractice } = require('../lib/exam-practice.ts');
+const { examCoaching } = require('../lib/teaching.ts');
+const { readingMethods } = require('../lib/reading-methods.ts');
+
+let courseQuestions = 0, readingNotes = 0, savedExamAnswers = 0, examQuestions = 0;
+for (const article of articles) {
+  const base = { article, answers: {}, onAnswer: noop, onFinish: noop, onBack: noop };
+  const fresh = markup(Practice, base);
+  const paragraphs = article.paragraphs.map(paragraph => paragraph.map(segment => segment.text).join(''));
+  assert.ok(fresh.includes('id="practice-source"'), `${article.id}: practice must retain source text`);
+  for (const paragraph of paragraphs) assert.ok(fresh.includes(`<p class="practice-original-paragraph">${escaped(paragraph)}</p>`), `${article.id}: incomplete original paragraph`);
+  assert.equal(occurrences(fresh, 'class="attempt-options"'), article.questions.length);
+  assert.equal(occurrences(fresh, '想好了，核对判断'), article.questions.length);
+  assert.equal(occurrences(fresh, 'class="attempt-explanation"'), 0, `${article.id}: feedback must not reveal before confirmation`);
+  assert.match(fresh, /class="primary-button finish" disabled=""/);
+
+  const correctAnswers = Object.fromEntries(article.questions.map((question, index) => [index, orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`).correctIndex]));
+  const completed = markup(Practice, { ...base, answers: correctAnswers });
+  assert.equal(occurrences(completed, 'class="attempt-explanation"'), article.questions.length);
+  assert.doesNotMatch(completed, /class="primary-button finish" disabled=""/);
+  for (const question of article.questions) assert.ok(completed.includes(escaped(question.explanation)), `${article.id}: correct-answer explanation missing`);
+
+  const writes = [];
+  const harness = makeHarness('app/page.tsx', 'Practice', { ...base, answers: correctAnswers, onAnswer: (question, answer) => writes.push([question, answer]) });
+  const choices = harness.all(node => node.type === AttemptChoice);
+  assert.equal(choices.length, article.questions.length);
+  article.questions.forEach((question, index) => {
+    const ordered = orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`);
+    assert.deepEqual(choices[index].props.options, ordered.options.map((label, value) => ({ label, value })), `${article.id}/${index}: persisted display values changed`);
+    assert.equal(choices[index].props.correctValue, ordered.correctIndex);
+    assert.equal(choices[index].props.answer, ordered.correctIndex);
+    ordered.options.forEach((_, value) => {
+      choices[index].props.onConfirm(value);
+      assert.deepEqual(writes.at(-1), [index, value], `${article.id}/${index}: confirm must retain display index`);
+    });
+    const wrong = ordered.correctIndex === 0 ? 1 : 0;
+    const incorrect = markup(Practice, { ...base, answers: { [index]: wrong } });
+    assert.ok(incorrect.includes(escaped(`这次选的是“${ordered.options[wrong]}”，参考判断是“${ordered.options[ordered.correctIndex]}”。`)), `${article.id}/${index}: wrong-answer contrast missing`);
+    assert.ok(incorrect.includes(escaped(question.explanation)), `${article.id}/${index}: correction evidence missing`);
+    assert.ok(incorrect.includes('不补造理由'), `${article.id}/${index}: uncertainty boundary missing`);
+    courseQuestions++;
+  });
+  const finish = () => harness.find(node => node.type === 'button' && node.props.className === 'primary-button finish');
+  assert.equal(finish().props.disabled, false);
+  choices[0].props.onDraftChange(true); harness.render();
+  assert.equal(finish().props.disabled, true, 'an unconfirmed retry blocks finish even with previously saved answers');
+  harness.all(node => node.type === AttemptChoice)[0].props.onDraftChange(false); harness.render();
+  assert.equal(finish().props.disabled, false, 'confirm/cancel releases the unfinished guard');
+  harness.unmount();
+
+  for (const note of article.notes) {
+    const reading = markup(Reading, {
+      article, selectedNote: note, hintLevel: 0, revealed: false, onSelect: noop, onReveal: noop, onPickLevel: noop,
+      evidenceSelected: [], evidenceChecked: false, transferAnswer: null, onToggleEvidence: noop,
+      onCheckEvidence: noop, onTransferAnswer: noop, trail: emptyArticle(), onTrail: noop, onPractice: noop, onBack: noop,
+    });
+    assert.ok(reading.includes('id="course-original"'), `${article.id}/${note.id}: source must remain available`);
+    assert.ok(reading.includes(escaped(note.evidencePrompt)), `${article.id}/${note.id}: evidence task unavailable before meaning reveal`);
+    for (const option of note.evidenceOptions) assert.ok(reading.includes(escaped(option)), `${article.id}/${note.id}: evidence option missing`);
+    assert.equal(occurrences(reading, 'class="evidence-choice"'), note.evidenceOptions.length);
+    assert.ok(reading.indexOf('class="evidence-box"') < reading.indexOf('我已尝试，核对释义'), `${article.id}/${note.id}: evidence must precede meaning reveal`);
+    assert.ok(!reading.includes('class="answer"'), `${article.id}/${note.id}: final meaning panel revealed early`);
+    for (const prompt of note.prompts) assert.ok(reading.includes(escaped(prompt)), `${article.id}/${note.id}: parallel context clue missing`);
+    readingNotes++;
+  }
+}
+
+for (const set of examSets) {
+  const base = { set, answers: {}, guidedAnswers: {}, onTeach: noop, onAnswer: noop, onReset: noop, onLocate: noop };
+  const fresh = markup(ExamTraining, base);
+  assert.ok(occurrences(fresh, 'class="attempt-options"') >= 3, 'exam main questions retain confirmation controls alongside their subtasks');
+  for (const question of examPractice[set.id]) assert.equal(occurrences(fresh, `<legend class="attempt-sr-only">${escaped(question.prompt)}</legend>`), 1, `${question.id}: main confirmation group missing`);
+  assert.equal(occurrences(fresh, 'class="exam-transfer-disclosure"'), 3, 'every exam transfer is independently available');
+  assert.ok(!fresh.includes('逐项拆解：错在何处'), 'main explanations start unrevealed');
+  assert.ok(fresh.includes('回忆之后，翻开可调用的知识'));
+  const writes = [];
+  const harness = makeHarness('app/resources.tsx', 'ExamTraining', { ...base, onAnswer: (id, answer) => writes.push([id, answer]) });
+  const choices = harness.all(node => node.type === AttemptChoice);
+  examPractice[set.id].forEach((question, index) => {
+    const ordered = orderOptions(question.options, question.correctIndex, question.id);
+    assert.deepEqual(choices[index].props.options, ordered.options.map(label => ({ label, value: question.options.indexOf(label) })), `${question.id}: exam must retain original index values`);
+    assert.equal(choices[index].props.correctValue, question.correctIndex);
+    for (let answer = 0; answer < question.options.length; answer++) {
+      choices[index].props.onConfirm(answer);
+      assert.deepEqual(writes.at(-1), [question.id, answer]);
+      const checked = markup(ExamTraining, { ...base, answers: { [question.id]: answer } });
+      assert.ok(checked.includes(escaped(examCoaching[question.id].optionNotes[answer])), `${question.id}: selected-option note missing`);
+      assert.ok(checked.includes(escaped(question.explanation)), `${question.id}: explanation missing`);
+      assert.ok(checked.includes(escaped(question.evidence.quote)), `${question.id}: source quote missing`);
+      assert.ok(checked.includes('逐项拆解：错在何处'), `${question.id}: comparison missing`);
+      for (const note of examCoaching[question.id].optionNotes) assert.ok(checked.includes(escaped(note)), `${question.id}: comparison option note missing`);
+      savedExamAnswers++;
+    }
+    examQuestions++;
+  });
+  harness.unmount();
+}
+
+const workshop = makeHarness('app/method-lab.tsx', 'MethodLab', {});
+for (let index = 0; index < readingMethods.length; index++) {
+  const method = readingMethods[index];
+  workshop.find(node => node.type === 'button' && textOf(node) === method.title).props.onClick();
+  workshop.render();
+  const choices = workshop.all(node => node.type === AttemptChoice);
+  assert.equal(choices.length, 2, `${method.id}: main and transfer must render without unlock`);
+  const main = orderOptions([...method.options], method.answer, `${method.id}-method`);
+  const transfer = orderOptions([...method.transfer.options], method.transfer.answer, `${method.id}-new-context`);
+  for (const [position, ordered] of [[0, main], [1, transfer]]) {
+    assert.deepEqual(choices[position].props.options, ordered.options.map((label, value) => ({ label, value })));
+    assert.equal(choices[position].props.correctValue, ordered.correctIndex);
+    choices[position].props.onConfirm(ordered.correctIndex); workshop.render();
+    assert.equal(workshop.all(node => node.type === AttemptChoice)[position].props.answer, ordered.correctIndex, `${method.id}: workshop saved display value changed`);
+  }
+  // SSR of each selected method with no recorded attempts.
+  let stateCall = 0;
+  const mocked = { ...React, useState() { stateCall++; return [stateCall === 1 ? index : {}, noop]; } };
+  const { MethodLab } = componentModule('app/method-lab.tsx', [], mocked);
+  const fresh = markup(MethodLab);
+  assert.equal(occurrences(fresh, 'class="attempt-options"'), 2);
+  assert.ok(fresh.includes(escaped(method.text)) && fresh.includes(escaped(method.transfer.text)));
+  assert.ok(!fresh.includes(escaped(method.reason)), `${method.id}: main explanation shown before confirmation`);
+  assert.ok(!fresh.includes(escaped(method.transfer.reason)), `${method.id}: transfer explanation shown before confirmation`);
+}
+workshop.unmount();
+
+assert.equal(articles.length, 108);
+assert.equal(courseQuestions, 399);
+assert.equal(readingNotes, 218);
+assert.equal(examQuestions, 51);
+assert.equal(readingMethods.length * 2, 6);
+console.log(`TEACHING FLOW CHECKS PASSED: ${articles.length} course originals / ${courseQuestions} explicit-confirm questions / ${readingNotes} evidence-before-meaning tasks; ${examSets.length} exam sets / ${examQuestions} main questions / ${savedExamAnswers} saved-answer explanations; 6 workshop questions with independent transfer. Original index conventions and finish-draft guard preserved.`);

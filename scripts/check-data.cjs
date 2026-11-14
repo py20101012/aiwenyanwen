@@ -63,7 +63,7 @@ assert.deepEqual(restoreProgress(serializeProgress(progress, articles), articles
 for (const raw of [null, '', '{', 'null', '[]', '{"version":999}', '{"revision":"old"}']) assert.deepEqual(restoreProgress(raw, articles), emptyProgress(articles));
 const corrupt = JSON.parse(serializeProgress(progress, articles));
 corrupt.data.entries[a.id].answers = { 0: 99, 1: -1, 2: '0' };
-corrupt.data.entries[a.id].words[n.id] = { focus: 999, revealed: false, evidence: [0, 0, -1, '0', 99], checked: true, transfer: 0 };
+corrupt.data.entries[a.id].words[n.id] = { focus: 999, revealed: false, evidence: [-1, '0', 99], checked: true, transfer: 0 };
 corrupt.data.entries[a.id].facts = [999]; corrupt.data.favorites = [a.id, a.id, 'unknown'];
 corrupt.data.entries[a.id].reflection = { scene: '文'.repeat(1200), reasoning: 123, whole: null };
 corrupt.data.entries['unknown'] = { completed: true };

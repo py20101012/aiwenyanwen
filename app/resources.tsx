@@ -7,6 +7,8 @@ import { orderOptions } from "@/lib/option-order";
 import { answerTeaching, orderPuzzle, checkPuzzle, resetPuzzle, type ResourceProgress } from "@/lib/resource-progress";
 import { readingLessons, examCoaching, teachingNotice } from "@/lib/teaching";
 import { GuidedReading, HintLayers, MethodReminder, ExamEvidenceStep, TransferTask, YinYangReading, jumpToTeaching, type AnswerTeaching } from './teaching';
+import { AttemptChoice } from './attempt-choice';
+import { ThinkingPrompt } from './course-method';
 
 type Mode = "texts" | "exams";
 type Props = { mode: Mode; progress: ResourceProgress; onChange: (change: (current: ResourceProgress) => ResourceProgress) => void; onMode: (mode: Mode) => void };
@@ -119,10 +121,36 @@ function ExamTraining({ set, answers, guidedAnswers, onTeach, onAnswer, onReset,
   const correct = questions.filter((question) => answers[question.id] === question.correctIndex).length;
   const [resetRequested, setResetRequested] = useState(false);
   useEffect(() => setResetRequested(false), [set.id]);
-  return <aside className="exam-practice coached-exam" id="exam-training" tabIndex={-1} aria-label="自编配套训练与方法讲读"><p className="eyebrow">读懂条件 · 找到依据 · 讲清推理</p><h2>这道题，怎样想出来？</h2><p>以下是围绕试卷选文另编的训练，不是原卷题。先找证据，再作判断；也允许先尝试、再回读。{teachingNotice}</p><MethodReminder /><div className="exam-progress" role="status"><span>主问题已答 {answered} / {questions.length}</span><span>当前答对 {correct} / {questions.length}</span></div>{questions.map((question, index) => {
+  return <aside className="exam-practice coached-exam" id="exam-training" tabIndex={-1} aria-label="自编配套训练与方法讲读"><p className="eyebrow">读懂条件 · 找到依据 · 讲清推理</p><h2>这道题，怎样想出来？</h2><p>以下是围绕试卷选文另编的训练，不是原卷题。先找证据，再作判断；也允许先尝试、再回读。选择只是草稿，点击核对后才更新记录。{teachingNotice}</p><MethodReminder /><div className="exam-progress" role="status"><span>主问题已核对 {answered} / {questions.length}</span><span>当前答对 {correct} / {questions.length}</span></div>{questions.map((question, index) => {
     const answer = answers[question.id];
     const ordered = orderOptions(question.options, question.correctIndex, question.id);
     const guide = examCoaching[question.id];
-    return <section className="exam-question" key={question.id} id={`question-${question.id}`} tabIndex={-1}><p className="resource-meta">0{index + 1} / {question.skill}</p><h3>{question.prompt}</h3>{guide && <><div className="teaching-known"><b>不变量 · 先调动什么</b><p>{guide.known}</p><b>变量 · 本题要判断什么</b><p>{guide.variable}</p></div><HintLayers hints={guide.hints} /><ExamEvidenceStep id={question.id} guide={guide} answer={guidedAnswers[`${question.id}:evidence`]} onAnswer={value => onTeach(`${question.id}:evidence`, value)} onLocate={onLocate} /><h4 className="teaching-answer-title">再下判断：带着依据选一项</h4></>}<div className="exam-options">{ordered.options.map((option, position) => { const originalIndex = question.options.indexOf(option); return <button key={option} className={answer === originalIndex ? "selected" : ""} aria-pressed={answer === originalIndex} onClick={() => onAnswer(question.id, originalIndex)}><span>{String.fromCharCode(65 + position)}.</span> {option}</button>; })}</div>{answer !== undefined && <div className="exam-feedback" role="status"><strong>{answer === question.correctIndex ? "判断正确，试着讲出理由" : "再对照一下原文"}</strong>{guide && <p>{guide.optionNotes[answer]}</p>}<p>{question.explanation}</p><blockquote>{question.evidence.quote}</blockquote><button className="outline-button" onClick={() => onLocate(question.evidence, question.id)}>↑ 到选文 {question.evidence.passageIndex + 1} 查看依据</button>{guide && <><details className="teaching-option-notes"><summary>逐项拆解：错在何处，怎样修正？</summary>{ordered.options.map((option, position) => <p key={option}><b>{String.fromCharCode(65 + position)}. {option}</b><br />{guide.optionNotes[question.options.indexOf(option)]}</p>)}</details><YinYangReading {...guide} /></>}</div>}{guide && <details className="exam-transfer-disclosure"><summary>换一个语境再试 · {guidedAnswers[`${question.id}:transfer`] === undefined ? '未尝试' : guidedAnswers[`${question.id}:transfer`] === guide.transfer.correctIndex ? '当前判断吻合' : '再核对'}</summary><TransferTask id={`${question.id}:transfer`} transfer={guide.transfer} answer={guidedAnswers[`${question.id}:transfer`]} onAnswer={value => onTeach(`${question.id}:transfer`, value)} /></details>}</section>;
-  })}<section className="exam-teaching-review"><h3>把本组的积累与推理分开</h3><p>主问题、证据选择、迁移分开记录。答对一题不代表已掌握整篇；原卷题目仍须到来源入口核对。</p><div className="teaching-review-grid"><div><h4>需要积累</h4>{questions.map(q => <p key={q.id}>{examCoaching[q.id]?.known}</p>)}</div><div><h4>需要推理</h4>{questions.map(q => { const guide = examCoaching[q.id]; return <div key={q.id}><p>{guide?.variable}</p><small>主问题：{answers[q.id] === undefined ? '未尝试' : answers[q.id] === q.correctIndex ? '吻合' : '待订正'} · 证据：{guidedAnswers[`${q.id}:evidence`] === undefined ? '未尝试' : guidedAnswers[`${q.id}:evidence`] === guide?.evidenceCorrectIndex ? '吻合' : '待核对'} · 迁移：{guidedAnswers[`${q.id}:transfer`] === undefined ? '未尝试' : guidedAnswers[`${q.id}:transfer`] === guide?.transfer.correctIndex ? '吻合' : '待核对'}</small></div>; })}</div></div></section>{(answered > 0 || Object.keys(guidedAnswers).length > 0) && <div className="resource-actions">{!resetRequested ? <button className="back" onClick={() => setResetRequested(true)}>重新做这组自编题</button> : <><p>只清除本组主问题、证据与迁移答案，收藏与手记保留。</p><button className="outline-button" onClick={() => { onReset(); setResetRequested(false); }}>确认重新练习</button><button className="back" onClick={() => setResetRequested(false)}>取消</button></>}</div>}</aside>;
+    return <section className="exam-question" key={question.id} id={`question-${question.id}`} tabIndex={-1}>
+      <p className="resource-meta">0{index + 1} / {question.skill}</p><h3>{question.prompt}</h3>
+      {guide && <>
+        <div className="teaching-known"><b>不变量 · 先调动什么</b><p>先想一想：这道题可以调用哪些词义、句法或读法？</p><details className="method-clue"><summary>回忆之后，翻开可调用的知识</summary><p>{guide.known}</p></details><b>变量 · 本题要判断什么</b><p>{guide.variable}</p></div>
+        <HintLayers hints={guide.hints} />
+        <ExamEvidenceStep id={question.id} guide={guide} answer={guidedAnswers[`${question.id}:evidence`]} onAnswer={value => onTeach(`${question.id}:evidence`, value)} onLocate={onLocate} />
+        <h4 className="teaching-answer-title">再下判断：带着依据选一项</h4>
+      </>}
+      <ThinkingPrompt label="选之前，先说说我怎样判断" />
+      <AttemptChoice
+        id={`exam-main-${question.id}`} label={question.prompt}
+        options={ordered.options.map(label => ({ label, value: question.options.indexOf(label) }))}
+        correctValue={question.correctIndex} answer={answer}
+        onConfirm={value => onAnswer(question.id, value)}
+        onLocate={() => onLocate(question.evidence, question.id)} locateLabel={`↑ 到选文 ${question.evidence.passageIndex + 1} 找依据`}
+        explanation={<>
+          {guide && answer !== undefined && <p>{guide.optionNotes[answer]}</p>}
+          <p>{question.explanation}</p><blockquote>{question.evidence.quote}</blockquote>
+          <button className="outline-button" onClick={() => onLocate(question.evidence, question.id)}>↑ 放回选文 {question.evidence.passageIndex + 1} 核对上下文</button>
+          {guide && <>
+            <details className="teaching-option-notes"><summary>逐项拆解：错在何处，怎样修正？</summary>{ordered.options.map((option, position) => <p key={option}><b>{String.fromCharCode(65 + position)}. {option}</b><br />{guide.optionNotes[question.options.indexOf(option)]}</p>)}</details>
+            <YinYangReading {...guide} />
+          </>}
+        </>}
+      />
+      {guide && <details className="exam-transfer-disclosure"><summary>换一个语境再试 · {guidedAnswers[`${question.id}:transfer`] === undefined ? '未尝试' : guidedAnswers[`${question.id}:transfer`] === guide.transfer.correctIndex ? '当前判断吻合' : '再核对'}</summary><p className="teaching-muted">可以直接尝试新语境，也可以先回读本题；不必把前面各步全部答对。</p><TransferTask id={`${question.id}:transfer`} transfer={guide.transfer} answer={guidedAnswers[`${question.id}:transfer`]} onAnswer={value => onTeach(`${question.id}:transfer`, value)} /></details>}
+    </section>;
+  })}<section className="exam-teaching-review"><h3>把本组的积累与推理分开</h3><p>主问题、证据选择、迁移分开记录。答对一题不代表已掌握整篇；原卷题目仍须到来源入口核对。</p><div className="teaching-review-grid"><div><h4>需要积累</h4><p>先回忆本组用到哪些已知知识，再翻开核对。</p><details className="method-clue"><summary>查看本组积累清单</summary>{questions.map(q => <p key={q.id}>{examCoaching[q.id]?.known}</p>)}</details></div><div><h4>需要推理</h4>{questions.map(q => { const guide = examCoaching[q.id]; return <div key={q.id}><p>{guide?.variable}</p><small>主问题：{answers[q.id] === undefined ? '未核对' : answers[q.id] === q.correctIndex ? '吻合' : '待订正'} · 证据：{guidedAnswers[`${q.id}:evidence`] === undefined ? '未尝试' : guidedAnswers[`${q.id}:evidence`] === guide?.evidenceCorrectIndex ? '吻合' : '待核对'} · 迁移：{guidedAnswers[`${q.id}:transfer`] === undefined ? '未尝试' : guidedAnswers[`${q.id}:transfer`] === guide?.transfer.correctIndex ? '吻合' : '待核对'}</small></div>; })}</div></div></section>{(answered > 0 || Object.keys(guidedAnswers).length > 0) && <div className="resource-actions">{!resetRequested ? <button className="back" onClick={() => setResetRequested(true)}>重新做这组自编题</button> : <><p>只清除本组主问题、证据与迁移答案，收藏与手记保留。</p><button className="outline-button" onClick={() => { onReset(); setResetRequested(false); }}>确认重新练习</button><button className="back" onClick={() => setResetRequested(false)}>取消</button></>}</div>}</aside>;
 }
