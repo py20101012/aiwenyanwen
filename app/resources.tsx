@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { libraryTexts, examSets, type LibraryText, type ExamSet } from "@/lib/resources";
 import { examPractice } from "@/lib/exam-practice";
 import { orderOptions } from "@/lib/option-order";
-import { answerTeaching, type ResourceProgress } from "@/lib/resource-progress";
+import { answerTeaching, orderPuzzle, checkPuzzle, resetPuzzle, type ResourceProgress } from "@/lib/resource-progress";
 import { readingLessons, examCoaching, teachingNotice } from "@/lib/teaching";
 import { GuidedReading, HintLayers, MethodReminder, ExamEvidenceStep, TransferTask, YinYangReading, jumpToTeaching, type AnswerTeaching } from './teaching';
 
@@ -20,6 +20,7 @@ export function ResourceLibrary({ mode, progress, onChange, onMode }: Props) {
   const [sort, setSort] = useState("catalog");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(24);
+  const [teachingReset, setTeachingReset] = useState(0);
   const [highlight, setHighlight] = useState<{ passageIndex: number; quote: string; questionId: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ export function ResourceLibrary({ mode, progress, onChange, onMode }: Props) {
   const toggle = (key: "bookmarks" | "readIds", id: string) => onChange((current) => ({ ...current, [key]: current[key].includes(id) ? current[key].filter((value) => value !== id) : [...current[key], id] }));
   const reset = () => { setQuery(""); setStage("all"); setGroup("all"); setStatus("all"); setSort("catalog"); setPage(0); };
   const teach = (task: string, answer: number) => { if (selectedId) onChange(current => answerTeaching(current, selectedId, task, answer)); };
-  const resetTeaching = () => { if (selectedId) onChange(current => { const teaching = { ...current.teaching }; delete teaching[selectedId]; const next = { ...current }; if (Object.keys(teaching).length) next.teaching = teaching; else delete next.teaching; return next; }); };
+  const resetTeaching = () => { if (selectedId) { setTeachingReset(value => value + 1); onChange(current => { const teaching = { ...current.teaching }; delete teaching[selectedId]; const next = { ...current }; if (Object.keys(teaching).length) next.teaching = teaching; else delete next.teaching; return next; }); } };
   const locate = (evidence: { passageIndex: number; quote: string }, questionId: string) => {
     setHighlight({ ...evidence, questionId });
   };
@@ -82,11 +83,11 @@ export function ResourceLibrary({ mode, progress, onChange, onMode }: Props) {
         {controls}
         <TextBody text={selected.text} size={size} quote={highlight?.quote} onReturn={returnToQuestion} focusQuote={readingLessons[selected.id]?.focus.quote} onFocus={() => jumpToTeaching(`question-lesson-${selected.id}-focus`)} />
         <p className="teaching-muted">下划线句子是本篇精读入口，点击即可看语境线索。不要求把每个字都点一遍。</p>
-      </article><GuidedReading key={selected.id} id={selected.id} title={selected.title} entry={progress.teaching?.[selected.id]} onAnswer={teach} onLocate={locate} onReset={resetTeaching} /></> : <>
+      </article><GuidedReading key={`${selected.id}-${teachingReset}`} id={selected.id} title={selected.title} entry={progress.teaching?.[selected.id]} onAnswer={teach} onLocate={locate} onReset={resetTeaching} puzzle={progress.play?.puzzles[selected.id]} onPuzzleOrder={order => onChange(current => orderPuzzle(current, selected.id, order))} onPuzzleCheck={() => onChange(current => checkPuzzle(current, selected.id))} onPuzzleReset={() => onChange(current => resetPuzzle(current, selected.id))} /></> : <>
         <div className={selected.sourceStatus === "pending" ? "source-warning" : "resource-source"}><strong>{selected.sourceStatus === "pending" ? "来源待核 · 不作原卷标准答案依据" : "原题与答案：外部来源入口"}</strong><p>{selected.sourceNote}</p><p>本站保留选文，未离线收录完整原题和标准答案。右侧／下方练习由本项目另编，不是原卷试题，也不计为原卷成绩。外部页面可能需登录或有访问限制。</p><a href={selected.sourceUrl} target="_blank" rel="noreferrer">打开原题来源 ↗</a>{selected.backupUrl && <> · <a href={selected.backupUrl} target="_blank" rel="noreferrer">备用入口 ↗</a></>}</div>
         <div className="exam-layout">
           <div className="exam-passages">{controls}{selected.passages.map((passage, index) => <article className="exam-passage" key={`${selected.id}-${index}`} ref={(element) => { passageRefs.current[index] = element; }} tabIndex={-1}><div className="resource-meta"><span>选文 {index + 1}</span><span>{passage.label}</span></div><h2>{passage.title}</h2><p className="resource-meta">{passage.scope}</p><TextBody text={passage.text} size={size} quote={highlight?.passageIndex === index ? highlight.quote : undefined} onReturn={returnToQuestion} /></article>)}{highlight && <p className="resource-source" role="status">着色部分是所选解析的原文依据，请连同上下文核对。</p>}</div>
-          <ExamTraining key={selected.id} set={selected} answers={progress.examAnswers[selected.id] ?? {}} guidedAnswers={progress.teaching?.[selected.id]?.answers ?? {}} onTeach={teach} onAnswer={(id, answer) => onChange((current) => ({ ...current, examAnswers: { ...current.examAnswers, [selected.id]: { ...current.examAnswers[selected.id], [id]: answer } } }))} onReset={() => onChange((current) => { const teaching = { ...current.teaching }; delete teaching[selected.id]; const next = { ...current, examAnswers: { ...current.examAnswers, [selected.id]: {} } }; if (Object.keys(teaching).length) next.teaching = teaching; else delete next.teaching; return next; })} onLocate={locate} />
+          <ExamTraining key={`${selected.id}-${teachingReset}`} set={selected} answers={progress.examAnswers[selected.id] ?? {}} guidedAnswers={progress.teaching?.[selected.id]?.answers ?? {}} onTeach={teach} onAnswer={(id, answer) => onChange((current) => ({ ...current, examAnswers: { ...current.examAnswers, [selected.id]: { ...current.examAnswers[selected.id], [id]: answer } } }))} onReset={() => { setTeachingReset(value => value + 1); onChange((current) => { const teaching = { ...current.teaching }; delete teaching[selected.id]; const next = { ...current, examAnswers: { ...current.examAnswers, [selected.id]: {} } }; if (Object.keys(teaching).length) next.teaching = teaching; else delete next.teaching; return next; }); }} onLocate={locate} />
         </div>
       </>}
       <section className="resource-note"><h2><label htmlFor="resource-note">我的研读手记</label></h2><p id="resource-note-help">先看外在情境与行动（阳），再理解内在感受、道理与人物（阴），两者都要依原文核对；“阴”也可能被直接写出。另记需要积累的用法与尚不能确定的推断。手记不自动评分。</p><textarea id="resource-note" aria-describedby="resource-note-help" rows={5} maxLength={2000} placeholder="原文写了……我理解为……依据是……还不能确定的是……" value={progress.notes[selected.id] ?? ""} onChange={(event) => { const value = event.target.value; onChange((current) => ({ ...current, notes: { ...current.notes, [selected.id]: value } })); }} /><small>{(progress.notes[selected.id] ?? "").length} / 2000 · 随学习记录备份，保存在当前浏览器</small></section>

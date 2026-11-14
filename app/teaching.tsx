@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { orderOptions } from '@/lib/option-order';
 import { readingLessons, teachingNotice } from '@/lib/teaching';
 import type { TeachingEntry } from '@/lib/resource-progress';
 import type { ExamCoaching, ReadingLesson } from '@/lib/teaching-types';
+import { ReadingPuzzle } from './reading-puzzle';
 
 export type LocateEvidence = (evidence: { passageIndex: number; quote: string }, target: string) => void;
 export type AnswerTeaching = (task: string, index: number) => void;
@@ -29,10 +30,12 @@ export function TeachingChoice({ id, prompt, options, correctIndex, answer, onAn
   onLocate?: (index: number) => void; label?: string;
 }) {
   const ordered = orderOptions(options, correctIndex, id);
+  const [draft, setDraft] = useState<number | undefined>(answer);
+  useEffect(() => setDraft(answer), [id, answer]);
   return <div className="teaching-choice"><h3>{prompt}</h3>{label && <p className="teaching-muted">{label}</p>}<div className="exam-options">{ordered.options.map((option, position) => {
     const index = options.indexOf(option);
-    return <div className="teaching-option-row" key={option}><button className={answer === index ? 'selected' : ''} aria-pressed={answer === index} onClick={() => onAnswer(index)}><span>{String.fromCharCode(65 + position)}.</span> {option}</button>{onLocate && <button className="teaching-locate" aria-label={`回到原文查看：${option}`} onClick={() => onLocate(index)}>看原文 ↗</button>}</div>;
-  })}</div>{answer !== undefined && <div className="teaching-feedback" role="status"><strong>{answer === correctIndex ? '这次判断有依据' : '先别急，再检查这一步'}</strong>{optionNotes?.[answer] && <p>{optionNotes[answer]}</p>}<p>{explanation}</p>{answer !== correctIndex && <p className="teaching-muted">可看线索、回原文，再选一次。记录的是当前尝试，不是一次测验成绩。</p>}{optionNotes && <details><summary>逐项比较：为什么选 / 不选？</summary>{ordered.options.map((option, position) => <p key={option}><b>{String.fromCharCode(65 + position)}. {option}</b><br />{optionNotes[options.indexOf(option)]}</p>)}</details>}</div>}</div>;
+    return <div className="teaching-option-row" key={option}><button className={draft === index ? 'selected' : ''} aria-pressed={draft === index} onClick={() => setDraft(index)}><span>{String.fromCharCode(65 + position)}.</span> {option}</button>{onLocate && <button className="teaching-locate" aria-label={`回到原文查看：${option}`} onClick={() => onLocate(index)}>看原文 ↗</button>}</div>;
+  })}</div><div className="teaching-confirm"><button className="outline-button" disabled={draft === undefined || draft === answer} onClick={() => { if (draft !== undefined) onAnswer(draft); }}>{answer !== undefined && draft === answer ? '已核对本次判断' : '想好了，核对我的判断'}</button><small>先选一项，再核对。未核对的选择不会保存，也可以先回原文找线索。</small></div>{answer !== undefined && draft === answer && <div className="teaching-feedback" role="status"><strong>{answer === correctIndex ? '这次判断有依据' : '先别急，再检查这一步'}</strong>{optionNotes?.[answer] && <p>{optionNotes[answer]}</p>}<p>{explanation}</p>{answer !== correctIndex && <p className="teaching-muted">可看线索、回原文，再选一次。记录的是当前尝试，不是一次测验成绩。</p>}{optionNotes && <details><summary>逐项比较：为什么选 / 不选？</summary>{ordered.options.map((option, position) => <p key={option}><b>{String.fromCharCode(65 + position)}. {option}</b><br />{optionNotes[options.indexOf(option)]}</p>)}</details>}</div>}</div>;
 }
 
 export function TransferTask({ id, transfer, answer, onAnswer }: { id: string; transfer: ReadingLesson['transfer']; answer?: number; onAnswer: (index: number) => void }) {
@@ -43,7 +46,7 @@ export function YinYangReading({ yang, yin, boundary }: { yang: string; yin: str
   return <div className="teaching-meaning"><div><small>阳 / 看见的情境与行动</small><p>{yang}</p></div><div><small>阴 / 有依据的理解</small><p>{yin}</p></div><p className="teaching-boundary"><b>到这里为止：</b>{boundary}</p></div>;
 }
 
-export function GuidedReading({ id, title, entry, onAnswer, onLocate, onReset }: { id: string; title: string; entry?: TeachingEntry; onAnswer: AnswerTeaching; onLocate: LocateEvidence; onReset: () => void }) {
+export function GuidedReading({ id, title, entry, onAnswer, onLocate, onReset, puzzle, onPuzzleOrder, onPuzzleCheck, onPuzzleReset }: { id: string; title: string; entry?: TeachingEntry; onAnswer: AnswerTeaching; onLocate: LocateEvidence; onReset: () => void; puzzle?: { order: number[]; checked: boolean }; onPuzzleOrder: (order: number[]) => void; onPuzzleCheck: () => void; onPuzzleReset: () => void }) {
   const lesson = readingLessons[id];
   const [confirmReset, setConfirmReset] = useState(false);
   if (!lesson) return null;
@@ -55,7 +58,7 @@ export function GuidedReading({ id, title, entry, onAnswer, onLocate, onReset }:
   const correct = Number(answers.focus === lesson.focus.correctIndex) + Number(answers.evidence === lesson.inquiry.correctIndex) + Number(answers.transfer === lesson.transfer.correctIndex);
   return <section className="guided-reading" id={`teaching-${id}`} tabIndex={-1} aria-label={`${title}方法导学`}>
     <header className="teaching-header"><p className="eyebrow">不是记住一个答案，是学会怎样读</p><h2>一起读懂《{title}》</h2><p>{teachingNotice}</p><MethodReminder /><nav aria-label="本篇导学步骤">{steps.map((step, index) => <button key={step} onClick={() => jumpToTeaching(targets[step])}><span>0{index + 1}</span>{labels[index]}</button>)}</nav></header>
-    <section className="teaching-section" id={targets.overview} tabIndex={-1}><p className="eyebrow">01 / 先把整篇放在心里</p><h2>它是怎样一步步展开的？</h2><p className="teaching-orientation">{lesson.orientation}</p><ol className="teaching-route">{lesson.route.map((part, index) => <li key={index}><span>{index + 1}</span><div><button className="teaching-quote" onClick={() => onLocate({ passageIndex: 0, quote: part.quote }, `lesson-${id}-overview`)}>「{part.quote}」 ↗</button><p>{part.gist}</p></div></li>)}</ol><p className="teaching-muted">这些是结构锚点，不代替全文。点击引文，可回到上面的完整所收文本核对。</p></section>
+    <section className="teaching-section" id={targets.overview} tabIndex={-1}><p className="eyebrow">01 / 先把整篇放在心里</p><h2>它是怎样一步步展开的？</h2><p className="teaching-orientation">{lesson.orientation}</p><ReadingPuzzle id={id} title={title} route={lesson.route} order={puzzle?.order ?? []} checked={puzzle?.checked ?? false} onOrder={onPuzzleOrder} onCheck={onPuzzleCheck} onReset={onPuzzleReset} onLocate={quote => onLocate({ passageIndex: 0, quote }, `lesson-${id}-overview`)} /><details className="teaching-route-disclosure"><summary>需要帮助？展开本篇结构讲解</summary><ol className="teaching-route">{lesson.route.map((part, index) => <li key={index}><span>{index + 1}</span><div><button className="teaching-quote" onClick={() => onLocate({ passageIndex: 0, quote: part.quote }, `lesson-${id}-overview`)}>「{part.quote}」 ↗</button><p>{part.gist}</p></div></li>)}</ol><p className="teaching-muted">这些是结构锚点，不代替全文。点击引文，可回到上面的完整所收文本核对。</p></details></section>
     <section className="teaching-section" id={targets.focus} tabIndex={-1}><p className="eyebrow">02 / 调动积累，提出一个猜想</p><h2>这一次，怎样读“{lesson.focus.term}”？</h2><button className="teaching-quote" onClick={() => onLocate({ passageIndex: 0, quote: lesson.focus.quote }, `lesson-${id}-focus`)}>「{lesson.focus.quote}」 ↗</button><div className="teaching-known"><b>先调动不变量</b><p>{lesson.focus.knowledge}</p></div><HintLayers hints={lesson.focus.hints} /><TeachingChoice id={`${id}-focus`} {...lesson.focus} explanation={lesson.focus.reason} answer={answers.focus} onAnswer={index => onAnswer('focus', index)} /></section>
     <section className="teaching-section" id={targets.evidence} tabIndex={-1}><p className="eyebrow">03 / 不是觉得像，而是找得到</p><TeachingChoice id={`${id}-evidence`} {...lesson.inquiry} prompt={lesson.inquiry.question} answer={answers.evidence} onAnswer={index => onAnswer('evidence', index)} label="下面都是真实原文。选最直接支持这个判断的一处，再看它如何通向理解。" onLocate={index => onLocate({ passageIndex: 0, quote: lesson.inquiry.options[index] }, `lesson-${id}-evidence`)} />{answers.evidence !== undefined && <YinYangReading {...lesson.inquiry} />}</section>
     <section className="teaching-section" id={targets.transfer} tabIndex={-1}><p className="eyebrow">04 / 改变条件，重新判断</p><TransferTask id={`${id}-transfer`} transfer={lesson.transfer} answer={answers.transfer} onAnswer={index => onAnswer('transfer', index)} /></section>

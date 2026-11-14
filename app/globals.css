@@ -78,6 +78,21 @@ textarea { resize: vertical; }
 .door-copy h3 { font-family: var(--serif); font-size: 26px; letter-spacing: .04em; margin: 0 0 9px; }
 .door-copy p { color: var(--muted); font: 13px/1.85 var(--sans); margin: 0; }
 .door-link { display: block; grid-column: 2; color: #456850; font: 600 12px/1.8 var(--sans); margin-top: 4px; }
+.play-door { display: grid; grid-template-columns: 56px minmax(0, 1fr) 24px; gap: 22px; align-items: center; width: 100%; margin: -26px 0 32px; padding: 24px 28px; text-align: left; border: 1px solid #d9dfcd; border-radius: 12px; color: var(--forest); background: linear-gradient(110deg, #f2f1e1, #edf3eb); }
+.play-door:hover { border-color: #99aa8b; box-shadow: var(--shadow); }
+.play-door > span:nth-child(2) { display: grid; gap: 6px; }
+.play-door small { color: #6c795e; font-size: 11px; letter-spacing: .12em; }
+.play-door strong { font: 600 24px/1.6 var(--serif); }
+.play-door > span:nth-child(2) > span { color: var(--muted); font: 13px/1.8 var(--sans); }
+.play-door-seal { display: grid; place-items: center; width: 52px; height: 58px; border: 1px solid #9fae87; border-radius: 26px 26px 6px 6px; font: 30px/1 var(--serif); }
+.teaching-confirm { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0; }
+.teaching-confirm small { color: var(--muted); font-size: 12px; line-height: 1.8; }
+.teaching-route-disclosure { margin: 22px 0; padding: 18px 22px; background: #f3f5ed; border: 1px solid var(--line); border-radius: 12px; }
+.teaching-route-disclosure summary { cursor: pointer; line-height: 1.8; }
+.play-study-summary { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; margin: 24px 0; padding: 24px; background: #edf2e7; border: 1px solid var(--line); border-radius: 12px; }
+.play-study-summary h2 { font-size: 23px; margin: 0 0 8px; }
+.play-study-summary p { line-height: 1.8; font-size: 14px; margin: 0 0 8px; }
+.play-study-summary small { color: var(--muted); line-height: 1.8; }
 .resource-door:nth-child(2) .door-link { color: #8e6346; }
 .level-path { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
 .path-card { position: relative; min-width: 0; text-align: left; padding: 26px 22px 20px; color: var(--ink); background: #fefefa; border: 1px solid var(--line); border-radius: 10px; transition: border-color .2s, background .2s, transform .2s; overflow: hidden; }
@@ -510,6 +525,9 @@ progress::-moz-progress-bar { background: #66836b; }
   .door-copy h3 { font-size: 24px; }
 }
 @media (max-width: 680px) {
+  .play-door { grid-template-columns: 38px minmax(0, 1fr) 16px; gap: 12px; padding: 20px 16px; margin-top: -16px; }
+  .play-door-seal { width: 36px; height: 44px; font-size: 24px; }
+  .play-door strong { font-size: 20px; }
   .site-header, .site-footer, .content-wrap { width: calc(100% - 36px); }
   .site-header { min-height: 116px; padding: 15px 0 8px; flex-wrap: wrap; gap: 8px 14px; }
   .brand { font-size: 21px; gap: 10px; min-height: 40px; }

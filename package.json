@@ -11,7 +11,8 @@
     "check:resources": "node scripts/check-resources.cjs",
     "check:resource-progress": "node scripts/check-resource-progress.cjs",
     "check:teaching": "node scripts/check-teaching.cjs",
-    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && tsc --noEmit",
+    "check:play": "node --experimental-strip-types scripts/check-learning-play.ts",
+    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && pnpm check:play && tsc --noEmit",
     "preview": "node scripts/preview.cjs"
   },
   "dependencies": {

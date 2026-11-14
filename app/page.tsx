@@ -7,6 +7,7 @@ import { levels } from "@/lib/curriculum";
 import { Study } from "@/app/study";
 import { MethodLab } from "@/app/method-lab";
 import { ResourceLibrary } from "@/app/resources";
+import { LearningPlay } from "@/app/learning-play";
 import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
 
 export default function Home() {
@@ -36,7 +37,7 @@ export default function Home() {
       if (restored.status !== "restored" && restored.status !== "empty") setRecoveryMessage(restored.message);
       // 不把损坏或未来版本的原串覆盖成空进度，先让用户留存底稿。
       if (raw !== null && !restored.canRestore) setUnreadableBackup(raw);
-      if (raw !== null && restored.canRestore && (restored.resetArticleIds.length || restored.resetConclusionArticleIds.length || restored.removedArticleCount || restored.resetResourceIds.length)) {
+      if (raw !== null && restored.canRestore && restored.status === "migrated") {
         setUpgradeBackup(raw);
         try {
           const key = `${STORAGE_KEY}-recovery-${Date.now()}`;
@@ -119,7 +120,7 @@ export default function Home() {
         <button className="brand" onClick={() => setView("library")} aria-label="回到文章列表">
           <span className="brand-mark">文</span><span>文言小径</span>
         </button>
-        <nav className="main-nav" aria-label="主导航"><button aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>学习书房</button><button aria-current={view === "texts" ? "page" : undefined} onClick={() => openResources("texts")}>名篇阅读</button><button aria-current={view === "exams" ? "page" : undefined} onClick={() => openResources("exams")}>真题研读</button><button aria-current={view === "study" ? "page" : undefined} onClick={() => setView("study")}>我的学习</button></nav>
+        <nav className="main-nav" aria-label="主导航"><button aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>学习书房</button><button aria-current={view === "texts" ? "page" : undefined} onClick={() => openResources("texts")}>名篇阅读</button><button aria-current={view === "exams" ? "page" : undefined} onClick={() => openResources("exams")}>真题研读</button><button aria-current={view === "play" ? "page" : undefined} onClick={() => setView("play")}>互动练习</button><button aria-current={view === "study" ? "page" : undefined} onClick={() => setView("study")}>我的学习</button></nav>
         <div className="level-pill"><span /> 四级成长 · 语境阅读</div>
       </header>
 
@@ -130,8 +131,9 @@ export default function Home() {
       {recoveryMessage && <div className="recovery-notice content-wrap" role="status"><p>{recoveryMessage}</p>{unreadableBackup === null && <button onClick={() => setRecoveryMessage("")}>知道了</button>}</div>}
       {unreadableBackup !== null && <section className="recovery-notice content-wrap"><h2>先保留旧记录</h2><p>原始数据未被覆盖。请复制下面的内容另存，或去“我的学习”导入可用备份。只有你确认后，才会用当前进度开始保存。</p><details><summary>展开原始记录以便另存</summary><textarea aria-label="无法恢复的原始学习记录" readOnly value={unreadableBackup} rows={5} onFocus={(event) => event.target.select()} /></details><button onClick={() => { setUnreadableBackup(null); setRecoveryMessage("已按你的确认启用当前学习记录保存。"); }}>已另存旧记录，启用当前记录</button></section>}
       {upgradeBackup !== null && view === "study" && <details className="recovery-notice content-wrap"><summary>保留的升级前备份 · 可复制另存</summary><p>课程变更前的原始记录另存于此浏览器，不会随本次学习改写。它不是跨设备云备份；清理浏览器或“清除全部记录”会一并移除。</p><textarea aria-label="升级前学习备份" readOnly value={upgradeBackup} rows={4} onFocus={(event) => event.target.select()} /></details>}
-      {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onResource={openResources} />}
-      {view === "study" && <Study articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} />}
+      {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onResource={openResources} onPlay={() => setView("play")} />}
+      {view === "play" && <LearningPlay progress={progress.resources} onOpen={openResources} onChange={change => setProgress(current => ({ ...current, resources: change(current.resources) }))} />}
+      {view === "study" && <Study articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} />}
       {(view === "texts" || view === "exams") && <ResourceLibrary mode={view} progress={progress.resources} onMode={openResources} onChange={(change) => setProgress((current) => ({ ...current, resources: change(current.resources) }))} />}
       {view === "reading" && (
         <Reading
@@ -181,7 +183,7 @@ export default function Home() {
   );
 }
 
-function Library({ onSelect, progress, onWarmup, onFavorite, onResource }: { onSelect: (article: Article) => void; progress: Progress; onWarmup: (warmup: Progress["warmup"]) => void; onFavorite: (id: string) => void; onResource: (mode: "texts" | "exams") => void }) {
+function Library({ onSelect, progress, onWarmup, onFavorite, onResource, onPlay }: { onSelect: (article: Article) => void; progress: Progress; onWarmup: (warmup: Progress["warmup"]) => void; onFavorite: (id: string) => void; onResource: (mode: "texts" | "exams") => void; onPlay: () => void }) {
   const [level, setLevel] = useState("all");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -205,6 +207,7 @@ function Library({ onSelect, progress, onWarmup, onFavorite, onResource }: { onS
     </section>
     <section className="content-wrap library">
       <div className="resource-doors"><button className="resource-door" onClick={() => onResource("texts")}><span className="door-no">阅</span><div className="door-copy"><p>THE CLASSICS / 名篇讲读</p><h3>不只读原文，一起想明白。</h3><p>84 篇逐篇导学 · 猜读、找证据、换境迁移</p></div><span className="door-link">进入讲读 ↗</span></button><button className="resource-door" onClick={() => onResource("exams")}><span className="door-no">证</span><div className="door-copy"><p>READ & REASON / 真题研读</p><h3>把判断的每一步，说清楚。</h3><p>34 则选文 · 51 道自编题的证据链与迁移讲练</p></div><span className="door-link">循文找证 ↗</span></button></div>
+      <button className="play-door" onClick={onPlay}><span className="play-door-seal" aria-hidden="true">拾</span><span><small>新开一席 · 互动练习</small><strong>拾起一个知识，换个语境试试。</strong><span>回忆翻卡 → 核对积累 → 换境迁移；不计时，可以慢慢想。</span></span><span aria-hidden="true">↗</span></button>
       <div className="bookmark-summary"><span>我的墨印</span><strong>{Object.values(progress.entries).filter((entry) => entry.completed).length} / {articles.length}</strong><p>完成篇后练习，留下这一程的足迹。</p></div>
       <div className="section-heading"><div><p className="eyebrow">四境之旅 · 全部开放</p><h2>一条小径，四季生长。</h2></div><span>按兴趣选，也可以循序学</span></div>
       <div className="level-path">{levels.map((item) => {

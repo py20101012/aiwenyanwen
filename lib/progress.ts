@@ -2,7 +2,7 @@ import type { Article } from "./content";
 import { emptyResources, restoreResources, resourceRevisions, type ResourceProgress } from "./resource-progress";
 
 export const STORAGE_KEY = "wenyan-path-progress-v1";
-export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams";
+export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams" | "play";
 export type WordProgress = { focus: number; revealed: boolean; evidence: number[]; checked: boolean; transfer: number | null };
 export type ArticleProgress = {
   selectedNoteId: string | null;
@@ -87,6 +87,7 @@ export type RestoreReport = {
   resetConclusionArticleIds: string[];
   removedArticleCount: number;
   resetResourceIds: string[];
+  resetPlayIds?: string[];
 };
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -101,7 +102,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
   if (raw.length > MAX_BACKUP_LENGTH) return failed("invalid", "学习备份超过大小限制，尚未恢复。原始备份未被修改，请保留文件。");
   try {
     const saved = record(JSON.parse(raw));
-    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
+    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4 && saved.version !== 5) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
     if (!isRecord(saved.data) || !isRecord(saved.data.entries)) return failed("invalid", "学习备份缺少必要的记录，尚未恢复。原始备份未被修改，请保留文件。");
     const data = record(saved.data);
     const result = emptyProgress(articles);
@@ -151,20 +152,21 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const validNoteKeys = new Set(noteKeys);
     result.reviewed = Array.isArray(data.reviewed) ? [...new Set(data.reviewed.filter((key): key is string => typeof key === "string" && validNoteKeys.has(key)))] : [];
     const active = result.entries[result.articleId];
-    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
+    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" || data.view === "play" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
     const warmup = record(data.warmup);
     result.warmup = { step: index(warmup.step, 3) ?? 0, picked: legacyCompatible || knownLegacy !== null || saved.version >= 2 && saved.warmupRevision === WARMUP_REVISION ? index(warmup.picked, 3) : null };
     const resources = restoreResources(data.resources, saved.resourceRevisions);
     result.resources = resources.progress;
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
-    const migrated = saved.version < 4 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length);
+    const migrated = saved.version < 5 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length);
     const message = resetArticleIds.length
       ? `已保留收藏、现有篇目的手记与阅读位置；${resetArticleIds.length} 篇记录的课程内容已变更或旧版签名无法核对，其释义揭晓、练习、证据选择、结论及复习标记已重置，需重新学习。其他可核对篇目的记录保持不变。建议保留更新前的备份。`
       : saved.version === 1 ? "旧版学习记录已安全迁移，已核对的篇后和字词练习记录保留。" : "学习记录已恢复。";
     const conclusionMessage = resetConclusionArticleIds.length ? ` ${resetConclusionArticleIds.length} 篇的阴阳选项排列方式已更新，仅重置结论选择，已核对事实及其他答案保留，请重新判断结论。建议保留更新前的备份。` : "";
     const resourceMessage = resources.resetIds.length ? ` ${resources.resetIds.length} 组配套练习已修订，仅重置这几组的答案，名篇与真题的收藏及手记保留。` : saved.version === 2 ? " 已升级书房备份格式，原有课程进度保留。" : "";
     const teachingMessage = resources.resetTeachingIds?.length ? ` ${resources.resetTeachingIds.length} 项导学有修订，只重置其导学答案；原主问题、收藏和手记不受此项影响。` : saved.version === 3 ? ' 已升级导学备份格式，原有课程、主问题、收藏与手记保留。' : '';
-    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds };
+    const playMessage = resources.resetPlayIds?.length ? ` ${resources.resetPlayIds.length} 项积累卡或篇章拼图有修订，仅重置这些互动记录；原题、导学答案、收藏与手记不受此项影响。` : saved.version === 4 ? ' 已升级互动备份格式，原有课程、导学、主问题、收藏与手记保留。' : '';
+    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + playMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds, ...(resources.resetPlayIds?.length ? { resetPlayIds: resources.resetPlayIds } : {}) };
   } catch { return failed("invalid", "学习备份不是有效的记录，尚未恢复。原始备份未被修改，请保留文件。"); }
 }
 
@@ -173,5 +175,5 @@ export function restoreProgress(raw: string | null, articles: Article[]): Progre
 }
 
 export function serializeProgress(data: Progress, articles: Article[]): string {
-  return JSON.stringify({ version: 4, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
+  return JSON.stringify({ version: 5, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
 }
