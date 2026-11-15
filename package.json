@@ -14,7 +14,9 @@
     "check:play": "node --experimental-strip-types scripts/check-learning-play.ts",
     "check:attempt": "node scripts/check-attempt-choice.cjs",
     "check:flow": "node scripts/check-teaching-flow.cjs",
-    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && pnpm check:play && pnpm check:attempt && pnpm check:flow && tsc --noEmit",
+    "check:training-data": "node scripts/check-training-data.cjs",
+    "check:training-progress": "node scripts/check-training-progress.cjs",
+    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && pnpm check:play && pnpm check:attempt && pnpm check:flow && pnpm check:training-data && pnpm check:training-progress && tsc --noEmit",
     "preview": "node scripts/preview.cjs"
   },
   "dependencies": {

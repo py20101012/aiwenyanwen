@@ -74,7 +74,7 @@ progress.warmup = { step: 2, picked: 0 };
 progress.entries[articles[0].id] = { ...emptyArticle(), stage: 'practice', answers: { 0: 0 }, reflection: { scene: '旧课程手记', reasoning: '', whole: '' } };
 const backup = serializeProgress(progress, articles);
 const envelope = JSON.parse(backup);
-assert.equal(envelope.version, 5);
+assert.equal(envelope.version, 6);
 assert.deepEqual(envelope.resourceRevisions, resourceRevisions);
 const report = restoreProgressWithReport(backup, articles);
 assert.equal(report.canRestore, true);

@@ -33,8 +33,8 @@ progress.reviewed = [`${first.id}:${first.notes[0].id}`, `${second.id}:${second.
 progress.warmup = { step: 2, picked: 0 };
 
 const backup = serializeProgress(progress, articles);
-assert.equal(JSON.parse(backup).version, 5);
-assert.deepEqual(restoreProgress(backup, articles), progress, 'v5 round-trip must keep every supported field');
+assert.equal(JSON.parse(backup).version, 6);
+assert.deepEqual(restoreProgress(backup, articles), progress, 'v6 round-trip must keep every supported field');
 assert.equal(restoreProgressWithReport(backup, articles).status, 'restored');
 assert.deepEqual(restoreProgress(backup, [...articles].reverse()), progress, 'Reordering the library cannot invalidate lesson answers');
 

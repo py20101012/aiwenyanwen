@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { trainingData } from '@/lib/training-data';
+import type { TrainingCard, TrainingQuestion, TrainingTable, TrainingUnit } from '@/lib/training-types';
+import { cancelTrainingRetry, getLevelAdvice, getTrainingReview, revealTrainingHint, retryTraining, saveTrainingDraft, saveTrainingSummary, scoreTrainingRubric, setTrainingMistake, submitTraining, type TrainingAttempt, type TrainingMistakeTag, type TrainingProgress } from '@/lib/training-progress';
+import './training.css';
+
+type Props = { progress: TrainingProgress; onChange: (change: (current: TrainingProgress) => TrainingProgress) => void; onBackup: () => void };
+type Tab = 'units' | 'cards' | 'review' | 'guide';
+const questionsById = Object.fromEntries(trainingData.questions.map(q => [q.id, q]));
+const mistakeLabels: Record<TrainingMistakeTag, string> = { knowledge: '知识缺口', structure: '结构错误', context: '语境误判', evidence: '证据不足', scope: '范围过大', expression: '表达遗漏' };
+const textLines = (text: string) => text.split(/\r?\n/).filter(line => line.trim());
+const isUnit = (group: TrainingUnit | TrainingCard): group is TrainingUnit => 'passages' in group;
+const focusElement = (id: string) => { const el = document.getElementById(id); el?.scrollIntoView({ block: 'start', behavior: 'instant' }); el?.focus({ preventScroll: true }); };
+
+export function GradedTraining({ progress, onChange, onBackup }: Props) {
+  const [tab, setTab] = useState<Tab>('units');
+  const [level, setLevel] = useState(1);
+  const [query, setQuery] = useState('');
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const jumpTo = useRef('');
+  const [fontSize, setFontSize] = useState(22);
+  const [showKnowledge, setShowKnowledge] = useState(false);
+  const [message, setMessage] = useState('');
+  const [cancelRetry, setCancelRetry] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const group = trainingData.units.find(u => u.id === activeId) ?? trainingData.cards.find(c => c.id === activeId);
+  const review = useMemo(() => getTrainingReview(progress), [progress]);
+  const advice = useMemo(() => getLevelAdvice(progress, level), [progress, level]);
+  const run = group ? progress.groups[group.id] : undefined;
+  const latest = run && !run.editing ? run.attempts.at(-1) : undefined;
+  const groupQuestions = group?.questionIds.map(id => questionsById[id]) ?? [];
+  const drafts = latest?.answers ?? run?.drafts ?? {};
+  const summary = latest?.summary ?? run?.summary ?? '';
+  const completed = trainingData.units.filter(u => progress.groups[u.id]?.attempts.length).length;
+  const answeredCards = trainingData.cards.filter(c => progress.groups[c.id]?.attempts.length).length;
+  const currentLevel = trainingData.levels.find(l => l.id === level)!;
+
+  useEffect(() => {
+    setShowKnowledge(false); setMessage(''); setCancelRetry(false);
+    if (activeId) {
+      if (jumpTo.current) { focusElement(`training-q-${jumpTo.current}`); jumpTo.current = ''; }
+      else { headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }
+    }
+  }, [activeId]);
+
+  const open = (id: string, questionId = '') => {
+    const found = trainingData.units.find(u => u.id === id) ?? trainingData.cards.find(c => c.id === id);
+    if (!found) return;
+    jumpTo.current = questionId;
+    setLevel(found.level); setTab(isUnit(found) ? 'units' : 'cards'); setActiveId(id);
+  };
+  const navigate = (next: Tab) => { setTab(next); setActiveId(null); setQuery(''); setMessage(''); };
+  const submit = () => {
+    if (!group) return;
+    onChange(current => submitTraining(current, group.id));
+    setMessage('本组答案已提交。客观题已核对；简答请逐项核评，原始作答会保留。');
+  };
+  const nextUnit = group && isUnit(group) ? trainingData.units.find(u => u.level === group.level && u.id !== group.id && !progress.groups[u.id]?.attempts.length)
+    ?? trainingData.units.find(u => u.level === group.level && u.id !== group.id) : undefined;
+
+  return <section className="training content-wrap">
+    {!group && <header className="training-hero">
+      <div><p className="training-kicker">循文进阶 · 五级训练册</p><h1 tabIndex={-1}>让每一个判断，<br /><em>都有原文作答。</em></h1><p>从读准一句，到跨篇互证。先积累，再推断；写下自己的理解，再与证据相遇。</p><div className="training-counts"><span><strong>40</strong> 张知识卡</span><span><strong>30</strong> 个阅读单元</span><span><strong>260</strong> 道自编练习</span></div></div>
+      <div className="training-hero-note"><span aria-hidden="true">习</span><p>规则可以积累<br />解释回到语境</p><small>据所供训练表整理<br />教学试用，非官方分级</small></div>
+    </header>}
+
+    <nav className="training-tabs" aria-label="五级训练栏目">{([['units', '分级阅读'], ['cards', '积累与运用'], ['review', `回查与复练${review.length ? ` · ${review.length}` : ''}`], ['guide', '方法与来源']] as const).map(([key, label]) => <button key={key} aria-pressed={tab === key} className={tab === key ? 'active' : ''} onClick={() => navigate(key)}>{label}</button>)}</nav>
+
+    {!group && (tab === 'units' || tab === 'cards') && <>
+      <div className="training-levels" aria-label="选择训练等级">{trainingData.levels.map(item => <button key={item.id} aria-pressed={level === item.id} className={level === item.id ? 'active' : ''} onClick={() => { setLevel(item.id); setQuery(''); }}><span>L{item.id}</span><strong>{item.name}</strong><small>{item.evidenceSpan}</small></button>)}</div>
+      <section className="training-level-note"><div><p className="training-kicker">L{level} / 本级练什么</p><h2>{currentLevel.tasks}</h2><p>{currentLevel.goal}</p></div><details><summary>难度与辅助说明</summary><p>字数参考：{currentLevel.wordRange}。字数不是唯一难度依据。</p><p>词汇：{currentLevel.vocabulary}</p><p>句法：{currentLevel.syntax}</p><p>辅助：{currentLevel.support}</p></details></section>
+      <label className="training-search">在本级{tab === 'units' ? '阅读单元' : '知识卡'}中查找<input type="search" placeholder={tab === 'units' ? '篇名、训练目标或关键词' : '试试「之」「省略」或「范围」'} value={query} onChange={e => setQuery(e.target.value)} /></label>
+      {tab === 'units' && <div className="training-grid">{trainingData.units.filter(unit => unit.level === level && `${unit.title}${unit.goals}`.includes(query.trim())).map(unit => {
+        const entry = progress.groups[unit.id];
+        return <button className="training-book" key={unit.id} onClick={() => open(unit.id)}><span className="training-book-meta">{unit.id} / {unit.materialKind === 'AI原创虚构短文' ? '原创虚构' : '古文选读'}</span><h2>{unit.title}</h2><p>{unit.goals.replace(/\n/g, ' · ')}</p><div><span>{unit.passages.length > 1 ? `${unit.passages.length} 则材料 · ` : ''}{unit.wordCount} 字</span><span>约 {unit.minutes} 分钟</span></div><strong>{entry?.editing ? '续写草稿' : entry?.attempts.length ? `已练 ${entry.attempts.length} 次 · 回看与复练` : '读全文，开始六题训练'} <span aria-hidden="true">↗</span></strong></button>;
+      })}</div>}
+      {tab === 'cards' && <><p className="training-notice">先尝试回忆，再翻开规则。每张卡配两道运用题，积累的是候选义项与判断方法，不是“一个字永远只有一个意思”。</p><div className="training-grid">{trainingData.cards.filter(card => card.level === level && `${card.title}${card.module}${card.rule}`.includes(query.trim())).map(card => <button key={card.id} className="training-book training-knowledge-book" onClick={() => open(card.id)}><span className="training-book-meta">{card.id} / {card.module}</span><h2>{card.title}</h2><p>{card.boundary}</p><strong>{progress.groups[card.id]?.attempts.length ? '回看与再练' : '回忆知识，再试两题'} <span aria-hidden="true">↗</span></strong></button>)}</div></>}
+      {!(tab === 'units' ? trainingData.units.filter(u => u.level === level && `${u.title}${u.goals}`.includes(query.trim())) : trainingData.cards.filter(c => c.level === level && `${c.title}${c.module}${c.rule}`.includes(query.trim()))).length && <div className="training-empty"><h2>这个范围还没有找到内容</h2><p>可以换个关键词，或选另一等级。知识卡并非每一级都有相同数量。</p><button onClick={() => setQuery('')}>清除关键词</button></div>}
+      <section className="training-advice"><div><small>学习建议 · 非能力认证</small><h2>{advice.eligible ? '可以换个台阶，试一篇新材料。' : advice.status === 'review' ? '先补一处基础，再出发。' : advice.status === 'terminal' ? '继续跨篇比较，检验解释的边界。' : '读得稳，再向前一步。'}</h2><p>{advice.message}</p><p>只参考本级最近三个不同阅读单元的首次记录：未看提示，客观题合计 ≥80%，每单元简答核评 ≥75%。自评不是系统批改；全部等级始终开放。</p></div>{advice.eligible && advice.nextLevel !== null && <button onClick={() => { setLevel(advice.nextLevel!); setQuery(''); }}>试试 L{advice.nextLevel} →</button>}</section>
+    </>}
+
+    {group && <>
+      <div className="training-activity-heading"><button className="training-back" onClick={() => { setActiveId(null); setMessage(''); }}>← 返回{isUnit(group) ? '阅读目录' : '知识卡'}</button><span>{group.id} · L{group.level} · {run?.attempts.length ? '首次记录已保留' : '首次训练'}</span><h1 ref={headingRef} tabIndex={-1}>{group.title}</h1><p>{isUnit(group) ? group.goals.replace(/\n/g, ' · ') : group.module}</p></div>
+      <div className="training-workbench">
+        <aside className="training-reading" aria-label={isUnit(group) ? '本单元完整原文' : '本组积累知识'}>
+          <div className="training-paper-heading"><span>{isUnit(group) ? '原文常在，随时回看' : '先回忆，再翻开'}</span><label>字号<select aria-label="训练原文字号" value={fontSize} onChange={e => setFontSize(Number(e.target.value))}>{[20, 22, 26, 30, 32].map(size => <option key={size} value={size}>{size}</option>)}</select></label></div>
+          <div id="training-original" tabIndex={-1} className="training-paper" style={{ '--training-reader-size': `${fontSize}px` } as React.CSSProperties}>
+            {isUnit(group) ? <>{group.passages.map((passage, i) => <section key={`${group.id}-${i}`}><small>{passage.label} · {passage.title}</small>{textLines(passage.text).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</section>)}{group.notes && <details className="training-word-notes" open><summary>必要词注</summary><p>{group.notes}</p><small>词注和全文随时可看，不计入“使用提示”。</small></details>}<details className="training-source-detail"><summary>选段范围与来源说明</summary><p>{group.source}</p><p>{group.boundary}</p></details></> : <><p className="training-recall">这项知识有哪些候选用法？要看什么条件，才能选出本句的解释？先在心里说一说。</p><button className="training-primary" aria-expanded={showKnowledge} onClick={() => setShowKnowledge(!showKnowledge)}>{showKnowledge ? '收起知识，再回忆' : '翻开规则与例句'}</button>{showKnowledge && <div className="training-knowledge"><h2>可积累的规则</h2><p>{group.rule}</p><h3>使用边界</h3><p>{group.boundary}</p><h3>例句与释义</h3><p>{group.examples}</p><small>{group.exampleSource}</small></div>}<p className="training-notice">知识卡用于先学后练，不计入阅读单元的升阶参考。</p></>}
+          </div>
+        </aside>
+        <div className="training-answerbook">
+          <div className="training-session-note"><strong>{latest ? `第 ${run!.attempts.length} 次训练 · 已提交` : run?.attempts.length ? '复练草稿 · 不覆盖首次作答' : '首次作答 · 先写自己的判断'}</strong><p>{latest ? '参考答案是核对起点。请继续比较证据、解释错因，并按评分点核评简答。' : '所有题一起提交后才展开解析；草稿自动保存。提示可以按需展开，使用情况单独记录。'}</p>{run?.editing && !!run.attempts.length && <><button className="training-secondary" onClick={() => setCancelRetry(true)}>回看上次提交</button>{cancelRetry && <div role="alert"><p>返回将放弃这次尚未提交的复练草稿，已提交的记录全部保留。</p><button onClick={() => setCancelRetry(false)}>继续写本次草稿</button><button onClick={() => { onChange(current => cancelTrainingRetry(current, group.id)); setCancelRetry(false); }}>放弃本次草稿，回看上次解析</button></div>}</>}</div>
+          {isUnit(group) && <label className="training-summary">读完全文，我的整体理解<textarea rows={3} maxLength={2000} placeholder="谁做了什么？文章在讨论什么？先用一两句话写下理解。" value={summary} disabled={!!latest} onChange={e => onChange(current => saveTrainingSummary(current, group.id, e.target.value))} /></label>}
+          <nav className="training-question-nav" aria-label="跳到训练题">{groupQuestions.map((q, index) => <button key={q.id} onClick={() => focusElement(`training-q-${q.id}`)} aria-label={`第 ${index + 1} 题${drafts[q.id]?.trim() ? '，已有作答' : ''}`} className={drafts[q.id]?.trim() ? 'filled' : ''}>{index + 1}</button>)}<button onClick={() => focusElement('training-original')}>回原文 ↑</button></nav>
+          {groupQuestions.map((q, index) => <article id={`training-q-${q.id}`} tabIndex={-1} key={q.id} className="training-question">
+            <div className="training-question-meta"><span>0{index + 1} / {q.kind === 'short' ? '简答 · 逐点评分' : '选择 · 语境判断'}</span><span>{q.maxScore} 分</span></div><h2>{q.prompt}</h2><small className="training-skill">{q.skill}</small>{q.text && <blockquote>{q.text}</blockquote>}
+            {q.kind === 'choice' ? <fieldset className="training-options" disabled={!!latest}><legend className="training-sr-only">{q.prompt}</legend>{q.options.map((option, i) => <label key={i} className={drafts[q.id] === String(i) ? 'selected' : ''}><input type="radio" name={`training-${q.id}`} value={i} checked={drafts[q.id] === String(i)} onChange={() => onChange(current => saveTrainingDraft(current, group.id, q.id, String(i)))} /><span>{String.fromCharCode(65 + i)}</span><span>{option}</span></label>)}</fieldset> : <label className="training-written">我的解释<textarea rows={4} maxLength={2000} disabled={!!latest} value={drafts[q.id] ?? ''} placeholder="写下结论、所据原句和理由。保留原文的条件与范围。" onChange={e => onChange(current => saveTrainingDraft(current, group.id, q.id, e.target.value))} /></label>}
+            {!latest && q.hints.length > 0 && <div className="training-hints">{q.hints.slice(0, run?.hints[q.id] ?? 0).map((hint, i) => <p key={i}>{hint}</p>)}{(run?.hints[q.id] ?? 0) < q.hints.length && <button onClick={() => onChange(current => revealTrainingHint(current, group.id, q.id))}>{run?.hints[q.id] ? '再看一层提示' : '需要一点线索'}</button>}<small>{run?.hints[q.id] ? '已记录使用提示，本组不计为首次独立作答。' : '按需使用，不影响继续学习；不会显示完整解析。'}</small></div>}
+            {latest && <QuestionFeedback question={q} attempt={latest} onScore={indices => onChange(current => scoreTrainingRubric(current, group.id, q.id, indices))} onMistake={tag => onChange(current => setTrainingMistake(current, group.id, q.id, tag))} />}
+          </article>)}
+          <div className="training-submit" id="training-submit" tabIndex={-1}>{!latest ? <><p>已作答 {groupQuestions.filter(q => drafts[q.id]?.trim()).length} / {groupQuestions.length} 题{isUnit(group) && !summary.trim() ? ' · 还需填写整体理解' : ''}</p><button className="training-primary" disabled={groupQuestions.some(q => !drafts[q.id]?.trim()) || (isUnit(group) && !summary.trim())} onClick={submit}>提交整组，核对证据</button><small>提交后保留本次答案。复练会另起一份，不改首次记录。</small></> : <><AttemptSummary attempt={latest} questions={groupQuestions} /><button className="training-primary" onClick={() => { onChange(current => retryTraining(current, group.id)); setMessage('已开始新的复练，首次作答仍保留。'); headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }}>收起答案，另起一次复练</button>{nextUnit && <button className="training-secondary" onClick={() => open(nextUnit.id)}>换一篇同级材料：{nextUnit.title} →</button>}<button className="training-secondary" onClick={() => navigate('review')}>查看需要回练的地方</button></>}<p role="status">{message}</p></div>
+          {!!run?.attempts.length && <details className="training-history"><summary>保留的作答记录 · {run.attempts.length} 次</summary>{run.attempts.map((attempt, index) => <section key={`${attempt.submittedAt}-${index}`}><h3>第 {index + 1} 次 · {attempt.kind === 'first' ? '首次' : '复练'}{Object.values(attempt.hints).some(n => n > 0) ? ' · 使用过提示' : ' · 未使用提示'}</h3><p>{new Date(attempt.submittedAt).toLocaleString('zh-CN')}</p><AttemptSummary attempt={attempt} questions={groupQuestions} />{(index < run.attempts.length - 1 || run.editing) && <details><summary>补评或修正这次简答自评</summary><p>只能按当时已写下的原答案核评，不把后来才想到的内容补算进去。</p>{groupQuestions.filter(q => q.kind === 'short').map(q => <HistoricalRubric key={q.id} question={q} attempt={attempt} onScore={indices => onChange(current => scoreTrainingRubric(current, group.id, q.id, indices, index))} />)}</details>}<details><summary>查看当时写下的内容</summary>{attempt.summary && <p>整体理解：{attempt.summary}</p>}{groupQuestions.map(q => <p key={q.id}><strong>{q.id}</strong> {q.kind === 'choice' ? q.options[Number(attempt.answers[q.id])] : attempt.answers[q.id]}</p>)}</details></section>)}</details>}
+        </div>
+      </div>
+    </>}
+
+    {tab === 'review' && !group && <section className="training-review"><div className="training-section-heading"><div><p className="training-kicker">知其所失，再读一篇</p><h1 tabIndex={-1}>把错处，变成下一步。</h1></div><button onClick={onBackup}>备份这些记录</button></div><div className="training-review-stats"><p><strong>{completed}</strong> / 30 阅读单元已提交</p><p><strong>{answeredCards}</strong> / 40 知识卡已练</p><p><strong>{review.length}</strong> 题待核评或订正</p></div><p className="training-notice">按各组最新一次提交收集。简答未核评也会出现；复练草稿不会提前清除旧错题。先查错因，再换同级另一篇验证，不用反复记住同一答案。</p><div className="training-grid">{review.map(item => { const q = questionsById[item.questionId]; const source = trainingData.units.find(u => u.id === item.groupId) ?? trainingData.cards.find(c => c.id === item.groupId)!; return <article key={q.id} className="training-review-card"><small>L{item.level} / {source.title}</small><h2>{q.prompt}</h2><span className="training-review-reason">{item.reason === 'unscored' ? '简答尚未核评' : item.reason === 'partial' ? '评分点还未全部覆盖' : '客观题需要订正'}{item.mistake ? ` · ${mistakeLabels[item.mistake]}` : ''}</span><button onClick={() => open(item.groupId, item.questionId)}>回到这道题 →</button></article>; })}</div>{!review.length && <div className="training-empty"><h2>暂时没有待回查的题</h2><p>这不表示已经掌握全部内容。可以选择一篇未练过的材料，让方法再走一步。</p><button onClick={() => navigate('units')}>选择阅读单元</button></div>}</section>}
+
+    {tab === 'guide' && !group && <section className="training-guide"><p className="training-kicker">方法、分级与材料出处</p><h1 tabIndex={-1}>知道练什么，也知道依据什么。</h1><div className="training-method-cards"><article><span>01</span><h2>积累候选</h2><p>记住常见义项、句法和检查程序；不把不变量误解为“每字永远只有一义”。</p></article><article><span>02</span><h2>语境取证</h2><p>先读整体，提出候选，找结构和上下文；背景有可靠依据时才使用。</p></article><article><span>03</span><h2>代回检验</h2><p>把解释放回句段篇，保留限制；用新语境检查，允许有依据的不同解释。</p></article></div><p className="training-notice">{trainingData.source.notice} 旧四级入门短课与本训练表的五级是两套材料编排，不能直接换算能力。这里没有真实 AI 自动出题、自动语义批改或高考分数预测。</p><details className="training-reference"><summary>三处网页校订 · 原表未改</summary>{trainingData.corrections.map(item => <article key={`${item.questionId}-${item.field}`}><h2>{item.questionId} · {item.reason}</h2><p>表格原文：{item.original}</p><p>网页采用：{item.revised}</p><small>「{item.sourceRow.sheet}」第 {item.sourceRow.row} 行</small></article>)}</details><SourceTable table={trainingData.overview} /><SourceTable table={trainingData.levelNotes} /><SourceTable table={trainingData.skills} /><SourceTable table={trainingData.examTypes} /><details className="training-reference"><summary>11 则真题古文样本 · 资料阅读，不作自动评分</summary>{trainingData.examSamples.map(sample => <article key={sample.id}><h2>{sample.year} {sample.examType} · {sample.title}</h2><p className="training-preline">{sample.text}</p><p>{sample.boundary}</p><small>来源记录：{sample.sourceIds.join('、')}。题目与原卷的区别见下方来源说明。</small></article>)}</details><SourceTable table={trainingData.passageSources} /><SourceTable table={trainingData.sourceRecords} /><SourceTable table={trainingData.generationTemplate} /><p className="training-notice">模板仅供备课参考，不会调用模型；新题需核对来源、证据、选项和评分点再发布。网页导入保留工作表与行号，不读取表格中的“我的答案”。</p></section>}
+  </section>;
+}
+
+function AttemptSummary({ attempt, questions }: { attempt: TrainingAttempt; questions: TrainingQuestion[] }) {
+  const choices = questions.filter(q => q.kind === 'choice');
+  const shorts = questions.filter(q => q.kind === 'short');
+  const correct = choices.filter(q => Number(attempt.answers[q.id]) === q.answerIndex).length;
+  const scored = shorts.filter(q => Object.hasOwn(attempt.rubric, q.id));
+  const shortScore = scored.reduce((sum, q) => sum + attempt.rubric[q.id].reduce((s, index) => s + q.rubricPoints[index], 0), 0);
+  return <div className="training-attempt-summary"><p>客观题 <strong>{correct} / {choices.length}</strong>{shorts.length > 0 && <> · 简答已核评 <strong>{scored.length} / {shorts.length}</strong>{scored.length === shorts.length && <> · 自评分 <strong>{shortScore} / {shorts.reduce((sum, q) => sum + q.maxScore, 0)}</strong></>}</>}</p><small>{attempt.kind === 'retry' ? '复练记录，不替代首次独立作答。' : Object.values(attempt.hints).some(n => n > 0) ? '使用过提示，仅作辅助练习记录。' : '首次作答未使用页面提示。'} 简答为本人按评分点核评，不是系统语义判分。</small></div>;
+}
+
+function QuestionFeedback({ question: q, attempt, onScore, onMistake }: { question: TrainingQuestion; attempt: TrainingAttempt; onScore: (indices: number[]) => void; onMistake: (tag: TrainingMistakeTag | '') => void }) {
+  const assessed = Object.hasOwn(attempt.rubric, q.id);
+  const points = attempt.rubric[q.id] ?? [];
+  return <section className="training-feedback"><h3>{q.kind === 'short' ? '对照评分点，核查自己的解释' : Number(attempt.answers[q.id]) === q.answerIndex ? '选项吻合，再讲清依据' : '这次选择需要再核对'}</h3><p><strong>参考答案：</strong>{q.answer}</p><p>{q.explanation}</p><div className="training-evidence"><strong>原文依据</strong><blockquote>{q.evidence}</blockquote><button onClick={() => focusElement('training-original')}>回完整原文核对 ↑</button></div>{q.optionNotes.length > 0 && <details><summary>逐项辨析：为什么成立或不成立？</summary>{q.optionNotes.map((note, i) => <p key={i}>{note}</p>)}</details>}{q.kind === 'short' && <fieldset className="training-rubric"><legend>逐点评分 · 只勾选自己的原答案已表达的内容</legend>{q.rubric.map((criterion, index) => <label key={index}><input type="checkbox" checked={points.includes(index)} onChange={() => onScore(points.includes(index) ? points.filter(n => n !== index) : [...points, index])} /><span>{criterion}</span></label>)}<p>{assessed ? `已记录自评 ${points.reduce((sum, index) => sum + q.rubricPoints[index], 0)} / ${q.maxScore} 分` : '尚未核评，当前没有记为零分。'}</p><button onClick={() => onScore([])}>这些评分点还没表达，按 0 分记录</button><small>{q.grading} 不必与参考答案逐字相同；存在有据异解时请老师核评。</small></fieldset>}<label className="training-mistake">这次主要需要回查什么？<select value={attempt.mistakes[q.id] ?? ''} onChange={e => { onMistake(e.target.value as TrainingMistakeTag | ''); }}><option value="">暂不分类</option>{Object.entries(mistakeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><small className="training-source-row">据表格「{q.sourceRow.sheet}」第 {q.sourceRow.row} 行；解析第 {q.answerSourceRow.row} 行。自编训练，非原卷评分。</small></section>;
+}
+
+function HistoricalRubric({ question: q, attempt, onScore }: { question: TrainingQuestion; attempt: TrainingAttempt; onScore: (indices: number[]) => void }) {
+  const points = attempt.rubric[q.id] ?? [];
+  return <fieldset className="training-rubric"><legend>{q.id} · {q.prompt}</legend><p><strong>当时原答：</strong>{attempt.answers[q.id]}</p>{q.rubric.map((criterion, index) => <label key={index}><input type="checkbox" checked={points.includes(index)} onChange={() => onScore(points.includes(index) ? points.filter(n => n !== index) : [...points, index])} /><span>{criterion}</span></label>)}<p>{Object.hasOwn(attempt.rubric, q.id) ? `本次自评 ${points.reduce((sum, index) => sum + q.rubricPoints[index], 0)} / ${q.maxScore}` : '尚未核评'}</p><button onClick={() => onScore([])}>原答未覆盖评分点，按 0 分记录</button></fieldset>;
+}
+
+function SourceTable({ table }: { table: TrainingTable }) {
+  return <details className="training-reference"><summary>{table.title}</summary><p>{table.notice}</p><div className="training-reference-rows">{table.rows.map((row, index) => <div key={index}>{row.map((cell, column) => cell ? <p key={column}><small>{table.headers[column] || `栏 ${column + 1}`}</small><span>{cell}</span></p> : null)}<small>工作表「{table.sourceRows[index]?.sheet}」第 {table.sourceRows[index]?.row} 行</small></div>)}</div></details>;
+}

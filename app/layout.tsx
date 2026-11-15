@@ -4,7 +4,7 @@ import "./scholar-theme.css";
 
 export const metadata: Metadata = {
   title: "文言小径｜读古文，见天地",
-  description: "四级语境学习、84 篇名篇选读与 17 组真题研读。读全文、找线索、用证据推理；收藏、配套练习与手记保存在本机。",
+  description: "五级训练册、四级入门短课、84 篇名篇选读与真题研读。读全文、找证据，整组作答并对照评分点；学习记录保存在本机。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

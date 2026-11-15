@@ -1,8 +1,9 @@
 import type { Article } from "./content";
 import { emptyResources, restoreResources, resourceRevisions, type ResourceProgress } from "./resource-progress";
+import { restoreTraining, type TrainingProgress } from './training-progress';
 
 export const STORAGE_KEY = "wenyan-path-progress-v1";
-export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams" | "play";
+export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams" | "play" | "training";
 export type WordProgress = { focus: number; revealed: boolean; evidence: number[]; checked: boolean; transfer: number | null };
 export type ArticleProgress = {
   selectedNoteId: string | null;
@@ -15,7 +16,7 @@ export type ArticleProgress = {
   conclusion: number | null;
   reflection: { scene: string; reasoning: string; whole: string };
 };
-export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress };
+export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress; training?: TrainingProgress };
 export const emptyWord = (): WordProgress => ({ focus: 0, revealed: false, evidence: [], checked: false, transfer: null });
 export const emptyArticle = (): ArticleProgress => ({ selectedNoteId: null, words: {}, answers: {}, completed: false, stage: "reading", facts: [], factsChecked: false, conclusion: null, reflection: { scene: "", reasoning: "", whole: "" } });
 export const emptyProgress = (articles: Article[]): Progress => ({ view: "library", articleId: articles[0]?.id ?? "", entries: {}, favorites: [], reviewed: [], warmup: { step: 0, picked: null }, resources: emptyResources() });
@@ -88,6 +89,8 @@ export type RestoreReport = {
   removedArticleCount: number;
   resetResourceIds: string[];
   resetPlayIds?: string[];
+  resetTrainingIds?: string[];
+  removedTrainingIds?: string[];
 };
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -102,7 +105,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
   if (raw.length > MAX_BACKUP_LENGTH) return failed("invalid", "学习备份超过大小限制，尚未恢复。原始备份未被修改，请保留文件。");
   try {
     const saved = record(JSON.parse(raw));
-    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4 && saved.version !== 5) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
+    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4 && saved.version !== 5 && saved.version !== 6) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
     if (!isRecord(saved.data) || !isRecord(saved.data.entries)) return failed("invalid", "学习备份缺少必要的记录，尚未恢复。原始备份未被修改，请保留文件。");
     const data = record(saved.data);
     const result = emptyProgress(articles);
@@ -153,13 +156,15 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const validNoteKeys = new Set(noteKeys);
     result.reviewed = Array.isArray(data.reviewed) ? [...new Set(data.reviewed.filter((key): key is string => typeof key === "string" && validNoteKeys.has(key)))] : [];
     const active = result.entries[result.articleId];
-    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" || data.view === "play" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
+    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" || data.view === "play" || saved.version === 6 && data.view === "training" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
     const warmup = record(data.warmup);
     result.warmup = { step: index(warmup.step, 3) ?? 0, picked: legacyCompatible || knownLegacy !== null || saved.version >= 2 && saved.warmupRevision === WARMUP_REVISION ? index(warmup.picked, 3) : null };
     const resources = restoreResources(data.resources, saved.resourceRevisions);
     result.resources = resources.progress;
+    const training = restoreTraining(saved.version === 6 && Object.hasOwn(data, 'training') ? data.training : undefined);
+    if (saved.version === 6 && Object.hasOwn(data, 'training')) result.training = training.progress;
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
-    const migrated = saved.version < 5 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length);
+    const migrated = saved.version < 6 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length) || training.resetGroupIds.length > 0 || training.removedGroupIds.length > 0;
     const message = resetArticleIds.length
       ? `已保留收藏、现有篇目的手记与阅读位置；${resetArticleIds.length} 篇记录的课程内容已变更或旧版签名无法核对，其释义揭晓、练习、证据选择、结论及复习标记已重置，需重新学习。其他可核对篇目的记录保持不变。建议保留更新前的备份。`
       : saved.version === 1 ? "旧版学习记录已安全迁移，已核对的篇后和字词练习记录保留。" : "学习记录已恢复。";
@@ -167,7 +172,10 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const resourceMessage = resources.resetIds.length ? ` ${resources.resetIds.length} 组配套练习已修订，仅重置这几组的答案，名篇与真题的收藏及手记保留。` : saved.version === 2 ? " 已升级书房备份格式，原有课程进度保留。" : "";
     const teachingMessage = resources.resetTeachingIds?.length ? ` ${resources.resetTeachingIds.length} 项导学有修订，只重置其导学答案；原主问题、收藏和手记不受此项影响。` : saved.version === 3 ? ' 已升级导学备份格式，原有课程、主问题、收藏与手记保留。' : '';
     const playMessage = resources.resetPlayIds?.length ? ` ${resources.resetPlayIds.length} 项积累卡或篇章拼图有修订，仅重置这些互动记录；原题、导学答案、收藏与手记不受此项影响。` : saved.version === 4 ? ' 已升级互动备份格式，原有课程、导学、主问题、收藏与手记保留。' : '';
-    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + playMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds, ...(resources.resetPlayIds?.length ? { resetPlayIds: resources.resetPlayIds } : {}) };
+    const trainingMessage = (saved.version === 5 ? ' 已升级分级训练备份格式，原有课程、名篇、主问题、导学及互动记录保留。' : '')
+      + (training.resetGroupIds.length ? ` ${training.resetGroupIds.length} 组分级训练内容或题目已修订，仅重置这些组的草稿、整体理解、提示与作答历史；其他学习记录不受影响。升级前记录请保留原始备份。` : '')
+      + (training.removedGroupIds.length ? ` ${training.removedGroupIds.length} 组分级训练已不在当前题库，未导入其记录；请保留原始备份。` : '');
+    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + playMessage + trainingMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds, ...(resources.resetPlayIds?.length ? { resetPlayIds: resources.resetPlayIds } : {}), ...(training.resetGroupIds.length ? { resetTrainingIds: training.resetGroupIds } : {}), ...(training.removedGroupIds.length ? { removedTrainingIds: training.removedGroupIds } : {}) };
   } catch { return failed("invalid", "学习备份不是有效的记录，尚未恢复。原始备份未被修改，请保留文件。"); }
 }
 
@@ -176,5 +184,5 @@ export function restoreProgress(raw: string | null, articles: Article[]): Progre
 }
 
 export function serializeProgress(data: Progress, articles: Article[]): string {
-  return JSON.stringify({ version: 5, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
+  return JSON.stringify({ version: 6, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
 }

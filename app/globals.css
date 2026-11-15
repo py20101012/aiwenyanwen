@@ -805,3 +805,19 @@ progress::-moz-progress-bar { background: #66836b; }
   .teaching-invitation { padding: 18px; }
   .exam-evidence-step { padding: 12px; }
 }
+/* Five-level workbook entry remains distinct from the original four short-course groups. */
+.training-home-door { display: flex; align-items: center; gap: 28px; width: 100%; margin: 0 0 24px; padding: 30px 34px; text-align: left; background: #edf1e9; color: #244b42; border: 1px solid #b8c8b9; border-radius: 12px; }
+.training-home-door > span:nth-child(2) { display: grid; gap: 10px; flex: 1; }
+.training-home-door small { color: #5c7567; letter-spacing: .12em; font-size: 12px; }
+.training-home-door strong { font-family: "Noto Serif SC", "Songti SC", "SimSun", serif; font-weight: 500; font-size: clamp(23px, 3vw, 32px); }
+.training-home-door em { font-size: 13px; font-style: normal; color: #687268; line-height: 1.7; }
+.training-home-door .training-home-seal { flex: 0 0 56px; height: 64px; display: grid; place-items: center; color: #fff9ee; background: #9c503a; font-family: "Songti SC", "SimSun", serif; font-size: 29px; border-radius: 7px 2px 7px 2px; }
+.training-home-link { font-size: 14px; white-space: nowrap; }
+@media (max-width: 800px) {
+  .site-header .main-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 2px; overflow: visible; }
+  .site-header .main-nav button { min-width: 0; min-height: 44px; }
+  .training-home-door { gap: 16px; flex-wrap: wrap; padding: 22px 18px; }
+  .training-home-door > span:nth-child(2) { min-width: 160px; }
+  .training-home-door .training-home-seal { flex-basis: 38px; height: 50px; font-size: 25px; }
+  .training-home-link { width: 100%; border-top: 1px solid #cbd6c9; padding-top: 12px; text-align: right; }
+}

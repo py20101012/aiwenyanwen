@@ -9,12 +9,14 @@ import { libraryTexts, examSets } from "@/lib/resources";
 import { examPractice } from "@/lib/exam-practice";
 import { teachingTasks } from '@/lib/teaching';
 import { knowledgeCards } from '@/lib/learning-play';
+import { getTrainingReview, emptyTraining } from '@/lib/training-progress';
 
-export function Study({ articles, progress, onSelect, onChange, onRestore, onFavorite, onResource, onPlay }: {
+export function Study({ articles, progress, onSelect, onChange, onRestore, onFavorite, onResource, onPlay, onTraining }: {
   articles: Article[]; progress: Progress; onSelect: (article: Article, stage?: "reading" | "practice") => void;
   onChange: (progress: Progress) => void; onRestore: (progress: Progress) => void; onFavorite: (id: string) => void;
   onResource: (mode: "texts" | "exams", id?: string | null) => void;
   onPlay: () => void;
+  onTraining: () => void;
 }) {
   const [tab, setTab] = useState("words");
   const [category, setCategory] = useState("all");
@@ -24,6 +26,9 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
   const [pendingRestore, setPendingRestore] = useState<Progress | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const importRequest = useRef(0);
+  const training = progress.training ?? emptyTraining();
+  const trainingRuns = Object.values(training.groups);
+  const trainingReview = getTrainingReview(training);
   const completed = articles.filter((article) => progress.entries[article.id]?.completed);
   const active = articles.filter((article) => progress.entries[article.id] && !progress.entries[article.id].completed);
   const words = articles.flatMap((article) => article.notes.filter((note) => progress.entries[article.id]?.completed || progress.entries[article.id]?.words[note.id]?.revealed).map((note) => ({ article, note, key: `${article.id}:${note.id}` })));
@@ -58,7 +63,8 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
     setPendingRestore(null);
     if (!file) return;
     try {
-      if (file.size > 2_000_000) throw new Error("文件过大，请选择本站导出的学习备份。");
+      // UTF-8 Chinese text may take three bytes per UTF-16 code unit; the parsed text is still checked above.
+      if (file.size > 6_000_000) throw new Error("文件过大，请选择本站导出的学习备份。");
       const raw = await file.text();
       if (request === importRequest.current) importText(raw);
     } catch (error) { if (request === importRequest.current) { setPendingRestore(null); setMessage(error instanceof Error ? error.message : "无法读取备份，原记录未改变。"); } }
@@ -68,7 +74,8 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
     <div className="section-heading"><div><p className="eyebrow">我的学习 · 每一步都留下痕迹</p><h1 tabIndex={-1}>把读过的，慢慢变成自己的。</h1></div></div>
     <div className="study-stats"><div><strong>{completed.length}<small> / 108</small></strong><span>完成篇后练习</span></div><div><strong>{active.length}</strong><span>正在学习</span></div><div><strong>{words.length}</strong><span>可复习词句</span></div><div><strong>{wrong.length}</strong><span>课程待订正题</span></div></div>
     <div className="stage-summary">{levels.map((level) => <div key={level.id}><span>L{level.id} {level.name}</span><progress max={25} value={completed.filter((article) => article.level === level.id).length} /><small>{completed.filter((article) => article.level === level.id).length} / 25</small></div>)}</div>
-    <p className="source-notice">上方统计为四级课程与经典短篇；新资料的记录见“名篇与真题”。墨印表示完成练习，不代表已经掌握；复习标记由你自评。</p>
+    <p className="source-notice">上方统计为四级入门短课与经典短篇，不与五级训练混合定级。墨印表示完成练习，不代表已经掌握；复习标记由你自评。</p>
+    <section className="play-study-summary"><div><h2>我的五级训练册</h2><p>{trainingRuns.filter(run => run.attempts.length).length} / 70 组已提交 · {trainingRuns.filter(run => run.editing).length} 组草稿 · {trainingReview.length} 题待核评或订正。</p><small>首次、复练、提示和简答自评分分别保留，并包含在下方同一份备份中。</small></div><button className="outline-button" onClick={onTraining}>继续五级训练 →</button></section>
     <section className="play-study-summary"><div><h2>我的互动足迹</h2><p>{Object.keys(progress.resources.play?.cards ?? {}).length} / {knowledgeCards.length} 张积累卡有自评 · {Object.values(progress.resources.play?.cards ?? {}).filter(card => card.status === 'again').length} 张还需温习 · {Object.values(progress.resources.play?.puzzles ?? {}).filter(puzzle => puzzle.checked).length} / 84 幅篇章拼图已核对。</p><small>自评与拼图核对不代表掌握；迁移题沿用原篇导学记录，不重复计分。</small></div><button className="outline-button" onClick={onPlay}>回到互动练习 →</button></section>
     <div className="filter-tabs study-tabs" aria-label="学习记录类别">{[["resources", "名篇与真题"], ["words", "词句复习"], ["wrong", "课程错题"], ["notes", "课程手记"], ["active", "继续课程"], ["saved", "收藏课程"], ["completed", "课程完成"]].map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} aria-pressed={tab === value} onClick={() => { setTab(value); setLimit(20); }}>{label}</button>)}</div>
     {tab === "resources" && (() => {
@@ -101,6 +108,6 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
       const list = tab === "active" ? active : tab === "completed" ? completed : articles.filter((article) => progress.favorites.includes(article.id));
       return <>{!list.length && <div className="empty-state"><h2>这里还没有篇目</h2><p>回到学习书房，挑一篇喜欢的开始吧。</p></div>}<div className="review-grid">{list.slice(0, limit).map((article) => <article className="review-card" key={article.id}><small>{article.levelLabel ?? "经典短篇"}</small><h2>{article.title}</h2><p>{article.mission}</p><div className="review-actions"><button onClick={() => onSelect(article, tab === "completed" ? "reading" : undefined)}>{tab === "completed" ? "再读一遍" : "打开篇目"} →</button>{tab === "saved" && <button onClick={() => onFavorite(article.id)}>取消收藏</button>}</div></article>)}</div>{list.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>查看更多篇目</button>}</>;
     })()}
-    <section className="backup-panel"><div><h2>给学习记录留一份底稿</h2><p>只保存在当前浏览器。清理缓存或换设备前，请先导出；不需要账号，也不会上传。</p></div><div className="backup-actions"><button onClick={exportData}>导出备份</button><button onClick={() => { ++importRequest.current; setPendingRestore(null); importRef.current?.click(); }}>导入备份</button><input ref={importRef} hidden type="file" accept="application/json,.json" aria-label="选择学习备份" onChange={(event) => void importData(event.target.files?.[0])} /></div><details className="backup-text"><summary>下载不方便？使用文本备份</summary><p>点击“生成备份文本”后全选复制保存。恢复时粘贴完整备份，再点击恢复；不要分享含私人手记的备份。</p><div className="backup-actions"><button onClick={() => { ++importRequest.current; setPendingRestore(null); setBackupText(serializeProgress(progress, articles)); setMessage("已生成备份文本，请全选复制后自行保存。"); }}>生成备份文本</button><button disabled={!backupText.trim()} onClick={() => { ++importRequest.current; importText(backupText); }}>从文本恢复</button></div><label>备份文本<textarea rows={5} value={backupText} onChange={(event) => { ++importRequest.current; setBackupText(event.target.value); setPendingRestore(null); }} spellCheck={false} onFocus={(event) => event.target.select()} /></label></details><p role="status">{message}</p>{pendingRestore && <div className="confirm-panel" role="alert"><p>准备导入 {Object.keys(pendingRestore.entries).length} 篇课程记录，以及名篇／真题区的 {pendingRestore.resources.bookmarks.length} 项收藏、{Object.values(pendingRestore.resources.notes).filter((value) => value.trim()).length} 则手记与 {Object.keys(pendingRestore.resources.examAnswers).length} 组配套题记录，以及 {Object.keys(pendingRestore.resources.teaching ?? {}).length} 份导学记录、{Object.keys(pendingRestore.resources.play?.cards ?? {}).length} 张积累卡自评与 {Object.keys(pendingRestore.resources.play?.puzzles ?? {}).length} 幅拼图记录（含未排完的），互动位置也一并恢复。确认后将替换本机现有记录，请先备份；取消则保持原样。</p><div className="backup-actions"><button onClick={() => { ++importRequest.current; setPendingRestore(null); setMessage("已取消导入，原记录保持不变。"); }}>取消恢复</button><button onClick={() => { onRestore({ ...pendingRestore, view: "study" }); setPendingRestore(null); setMessage("备份已导入。"); }}>确认替换学习记录</button></div></div>}</section>
+    <section className="backup-panel"><div><h2>给学习记录留一份底稿</h2><p>只保存在当前浏览器。清理缓存或换设备前，请先导出；不需要账号，也不会上传。</p></div><div className="backup-actions"><button onClick={exportData}>导出备份</button><button onClick={() => { ++importRequest.current; setPendingRestore(null); importRef.current?.click(); }}>导入备份</button><input ref={importRef} hidden type="file" accept="application/json,.json" aria-label="选择学习备份" onChange={(event) => void importData(event.target.files?.[0])} /></div><details className="backup-text"><summary>下载不方便？使用文本备份</summary><p>点击“生成备份文本”后全选复制保存。恢复时粘贴完整备份，再点击恢复；不要分享含私人手记的备份。</p><div className="backup-actions"><button onClick={() => { ++importRequest.current; setPendingRestore(null); setBackupText(serializeProgress(progress, articles)); setMessage("已生成备份文本，请全选复制后自行保存。"); }}>生成备份文本</button><button disabled={!backupText.trim()} onClick={() => { ++importRequest.current; importText(backupText); }}>从文本恢复</button></div><label>备份文本<textarea rows={5} value={backupText} onChange={(event) => { ++importRequest.current; setBackupText(event.target.value); setPendingRestore(null); }} spellCheck={false} onFocus={(event) => event.target.select()} /></label></details><p role="status">{message}</p>{pendingRestore && <div className="confirm-panel" role="alert"><p>准备导入 {Object.keys(pendingRestore.entries).length} 篇课程记录，以及名篇／真题区的 {pendingRestore.resources.bookmarks.length} 项收藏、{Object.values(pendingRestore.resources.notes).filter((value) => value.trim()).length} 则手记与 {Object.keys(pendingRestore.resources.examAnswers).length} 组配套题记录，以及 {Object.keys(pendingRestore.resources.teaching ?? {}).length} 份导学记录、{Object.keys(pendingRestore.resources.play?.cards ?? {}).length} 张积累卡自评与 {Object.keys(pendingRestore.resources.play?.puzzles ?? {}).length} 幅拼图记录（含未排完的），互动位置也一并恢复；另有 {Object.keys(pendingRestore.training?.groups ?? {}).length} 组五级训练记录、{Object.values(pendingRestore.training?.groups ?? {}).reduce((sum, run) => sum + run.attempts.length, 0)} 次整组提交及其提示、自评分。确认后将替换本机现有记录，请先备份；取消则保持原样。</p><div className="backup-actions"><button onClick={() => { ++importRequest.current; setPendingRestore(null); setMessage("已取消导入，原记录保持不变。"); }}>取消恢复</button><button onClick={() => { onRestore({ ...pendingRestore, view: "study" }); setPendingRestore(null); setMessage("备份已导入。"); }}>确认替换学习记录</button></div></div>}</section>
   </section>;
 }

@@ -144,7 +144,7 @@ progress.view = 'play';
 progress.resources = all;
 progress.entries[articles[0].id] = { ...emptyArticle(), answers: { 0: 0 }, reflection: { scene: '保留画面', reasoning: '保留依据', whole: '保留整体' } };
 const serialized = serializeProgress(progress, articles);
-assert.equal(JSON.parse(serialized).version, 5);
+assert.equal(JSON.parse(serialized).version, 6);
 assert.deepEqual(restoreProgressWithReport(serialized, articles).progress, progress);
 assert.equal(restoreProgressWithReport(serialized, articles).status, 'restored');
 const oldProgress = { ...progress, view: 'texts' as const, resources: baseline };
@@ -161,7 +161,7 @@ for (const version of [2, 3]) {
 const v1Progress = { ...oldProgress, resources: emptyResources() };
 const v1Envelope = { version: 1, revision: contentRevision(articles), data: v1Progress };
 assert.deepEqual(restoreProgressWithReport(JSON.stringify(v1Envelope), articles).progress, v1Progress, 'current-content v1 course backup remains compatible');
-assert.equal(restoreProgressWithReport(JSON.stringify({ ...oldEnvelope, version: 6 }), articles).status, 'unsupported');
+assert.equal(restoreProgressWithReport(JSON.stringify({ ...oldEnvelope, version: 7 }), articles).status, 'unsupported');
 
 const changed = structuredClone(all);
 changed.play!.cards['text-001'].revision = 'old';
