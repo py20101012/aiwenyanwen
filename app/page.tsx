@@ -13,6 +13,7 @@ import { AttemptChoice } from "@/app/attempt-choice";
 import { CourseRoadmap, CourseRecall, ThinkingPrompt, visitLearningSection } from "@/app/course-method";
 import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
 import { emptyTraining } from "@/lib/training-progress";
+import EmailAccount from "@/app/email-account";
 
 const GradedTraining = dynamic(() => import('./training').then(module => module.GradedTraining), {
   loading: () => <p className="content-wrap loading-progress" role="status">正在铺开分级训练册…</p>,
@@ -129,7 +130,7 @@ export default function Home() {
           <span className="brand-mark">文</span><span>文言小径</span>
         </button>
         <nav className="main-nav" aria-label="主导航"><button aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>学习书房</button><button aria-current={view === "training" ? "page" : undefined} onClick={() => setView("training")}>五级训练</button><button aria-current={view === "texts" ? "page" : undefined} onClick={() => openResources("texts")}>名篇阅读</button><button aria-current={view === "exams" ? "page" : undefined} onClick={() => openResources("exams")}>真题研读</button><button aria-current={view === "play" ? "page" : undefined} onClick={() => setView("play")}>互动练习</button><button aria-current={view === "study" ? "page" : undefined} onClick={() => setView("study")}>我的学习</button></nav>
-        <div className="level-pill"><span /> 以文为据 · 循序而进</div>
+        <EmailAccount />
       </header>
 
       {!ready ? <p className="content-wrap loading-progress" role="status">正在打开书签…</p> : <>
@@ -181,7 +182,7 @@ export default function Home() {
       <footer className="site-footer">
         <p>文言小径 · 从语境出发，与古人相遇。入门短课、五级训练、名篇阅读、真题研读；篇目有重叠，不合计为独立篇目总数。</p>
         <p>课程分级沿用提供的材料；配套提示与自编题待教师审定，不作为能力考试。原卷题答通过来源入口查阅。</p>
-        <p>当前使用预设提示，不调用真实 AI，也没有账号服务。</p>
+        <p>当前使用预设提示，不调用真实 AI。邮箱登录由腾讯云认证服务提供；不登录也可学习。</p>
         <p>进度仅存于当前浏览器，不上传、不跨设备同步；清除浏览器数据会删除书签。</p>
         {ready && <button className="clear-progress" onClick={() => setClearRequested(true)}>清除本机学习记录</button>}
         {clearRequested && <div className="confirm-panel" role="alert"><p>将清除本机全部阅读、练习、手记、收藏和复习记录（包括旧记录及升级前备份）。未导出备份则无法恢复。</p><div className="backup-actions"><button onClick={() => setClearRequested(false)}>取消清除</button><button onClick={() => {

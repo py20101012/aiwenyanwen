@@ -1,0 +1,145 @@
+.email-account { flex: 0 0 auto; min-width: 0; }
+.email-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #b7c6b5;
+  border-radius: 8px;
+  background: #f7f4ec;
+  color: #173f35;
+  font: 500 14px/1.5 var(--sans, sans-serif);
+  white-space: nowrap;
+}
+.email-account-trigger:hover { background: #e6eee2; border-color: #6c896c; }
+.email-account-trigger svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.6; flex-shrink: 0; }
+.email-account-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #c7cbb5;
+  border-top: 5px solid #173f35;
+  border-radius: 13px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #263f37;
+  background: #fffdf7;
+  box-shadow: 0 28px 90px #0c282d47;
+  font: 15px/1.8 var(--sans, "Microsoft YaHei", sans-serif);
+}
+.email-account-dialog::backdrop { background: #102f2b91; backdrop-filter: blur(3px); }
+.email-account-content { padding: 28px 32px 22px; min-width: 0; }
+.email-account-heading { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
+.email-account-heading > div { min-width: 0; }
+.email-account-kicker { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; color: #96603b; }
+.email-account-heading h2 { margin: 0; color: #173f35; font: 600 27px/1.5 var(--serif, "SimSun", serif); overflow-wrap: anywhere; }
+.email-account-heading h2:focus { outline: none; }
+.email-account-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: -10px -13px 0 0;
+  border: 0;
+  border-radius: 50%;
+  color: #3f5d4c;
+  background: transparent;
+  font: 30px/1 sans-serif;
+}
+.email-account-close:hover { background: #e9eee3; }
+.email-account-privacy { margin: 21px 0 23px; padding: 14px 16px; background: #eaf0e5; border-left: 3px solid #729373; color: #405c47; font-size: 13px; line-height: 1.9; }
+.email-account-privacy strong { font-weight: 600; color: #244632; }
+.email-account-form { display: flex; flex-direction: column; min-width: 0; }
+.email-account-label { display: block; margin-bottom: 7px; font-weight: 600; font-size: 14px; color: #244c3c; }
+.email-account-form input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 49px;
+  padding: 11px 13px;
+  border: 1px solid #aebfaa;
+  border-radius: 7px;
+  background: #fffefa;
+  color: #213f31;
+  font: 16px/1.5 var(--sans, sans-serif);
+  box-shadow: none;
+}
+.email-account-form input::placeholder { color: #667361; opacity: 1; }
+.email-account-field-help { margin: 7px 0 18px; color: #596d5b; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.email-account-consent { display: flex; align-items: flex-start; gap: 11px; min-height: 44px; margin: 0 0 22px; padding: 3px 0; color: #4c634f; font-size: 13px; line-height: 1.9; cursor: pointer; }
+.email-account-consent input { flex-shrink: 0; width: 19px; max-width: 19px; height: 19px; min-height: 19px; margin: 3px 0 0; padding: 0; accent-color: #173f35; }
+.email-account-consent > span { min-width: 0; }
+.email-account-primary, .email-account-secondary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 11px 18px;
+  border: 1px solid #173f35;
+  border-radius: 7px;
+  color: #fffdf5;
+  background: #173f35;
+  font: 500 15px/1.6 var(--sans, sans-serif);
+  overflow-wrap: anywhere;
+}
+.email-account-primary { width: 100%; }
+.email-account-primary:hover:not(:disabled) { background: #2b5948; }
+.email-account-secondary { color: #244a36; background: #f1f4e9; border-color: #acbea4; }
+.email-account-secondary:hover:not(:disabled) { background: #dfe9d9; }
+.email-account-dialog button:disabled { color: #5b6656; background: #e6e9de; border-color: #bdc6b5; opacity: 1; cursor: not-allowed; }
+.email-account-dialog input:disabled { color: #56664f; background: #eeefe6; opacity: 1; }
+.email-account-code { min-width: 0; }
+.email-account-code .email-account-primary { margin-top: 17px; }
+.email-account-code input { letter-spacing: .14em; }
+.email-account-resend { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1px 12px; margin-top: 10px; font-size: 12px; color: #5c6e57; }
+.email-account-resend button { min-height: 44px; padding: 8px 2px; border: 0; border-radius: 5px; color: #285c41; background: transparent; font: 500 13px/1.6 var(--sans, sans-serif); text-decoration: underline; text-underline-offset: 4px; }
+.email-account-resend button:disabled { padding-left: 8px; padding-right: 8px; text-decoration: none; }
+.email-account-wait { padding: 20px 0; color: #45694c; }
+.email-account-session-error { color: #56634e; font-size: 14px; }
+.email-account-session-error > p { margin: 0 0 16px; }
+.email-account-error { margin: 16px 0 0; border: 1px solid #d5b2a3; border-radius: 7px; padding: 12px 14px; color: #8d3828; background: #fbede4; font-size: 14px; overflow-wrap: anywhere; }
+.email-account-message { margin: 13px 0 0; color: #365d3d; font-size: 13px; overflow-wrap: anywhere; }
+.email-account-message:empty { margin: 0; }
+.email-account-footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid #d7ddce; }
+.email-account-footer button { display: block; min-height: 44px; margin: 0 auto; border: 0; border-radius: 5px; background: transparent; color: #315b40; font: 500 14px/1.7 var(--sans, sans-serif); }
+.email-account-footer button:hover { color: #944832; }
+.email-account-footer small { display: block; margin-top: 2px; text-align: center; color: #60715a; font-size: 12px; }
+.email-account-unavailable { padding: 8px 0 4px; }
+.email-account-unavailable > span, .email-account-seal { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; min-height: 43px; padding: 2px 7px; border: 1px solid #b17c5b; border-radius: 3px; color: #9c5237; font: 20px/1.5 var(--serif, serif); }
+.email-account-unavailable h3 { margin: 13px 0 7px; color: #234936; font-size: 19px; }
+.email-account-unavailable p { margin: 0; color: #576c57; font-size: 14px; }
+.email-account-signed-in { text-align: center; padding: 4px 0 6px; }
+.email-account-signed-in > p { margin: 12px 0 4px; color: #536d54; font-size: 13px; }
+.email-account-signed-in > strong { display: block; font-size: 20px; font-weight: 500; color: #173f35; overflow-wrap: anywhere; }
+.email-account-signed-in .email-account-account-note { margin: 16px auto 21px; max-width: 330px; line-height: 1.9; }
+.email-account-dialog :is(button, input):focus-visible, .email-account-trigger:focus-visible { outline: 3px solid #a66a27; outline-offset: 3px; }
+
+@media (max-width: 800px) {
+  .site-header > .brand { order: 0; }
+  .site-header > .email-account { order: 1; margin-left: auto; align-self: center; }
+  .site-header > .main-nav { order: 2; flex-basis: 100%; width: 100%; }
+}
+@media (max-width: 480px) {
+  .email-account-trigger { padding: 9px 10px; gap: 6px; font-size: 13px; }
+  .email-account-content { padding: 21px 18px 18px; }
+  .email-account-heading { gap: 5px; }
+  .email-account-heading h2 { font-size: 23px; line-height: 1.55; }
+  .email-account-close { margin-right: -8px; margin-top: -7px; }
+  .email-account-privacy { padding: 12px; margin: 17px 0 20px; }
+  .email-account-resend { flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .email-account-dialog, .email-account-dialog *, .email-account-trigger { animation: none; transition: none; scroll-behavior: auto; }
+}
