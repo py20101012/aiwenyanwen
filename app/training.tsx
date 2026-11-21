@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { trainingData } from '@/lib/training-data';
 import type { TrainingCard, TrainingQuestion, TrainingTable, TrainingUnit } from '@/lib/training-types';
 import { cancelTrainingRetry, getLevelAdvice, getTrainingReview, revealTrainingHint, retryTraining, saveTrainingDraft, saveTrainingSummary, scoreTrainingRubric, setTrainingMistake, submitTraining, type TrainingAttempt, type TrainingMistakeTag, type TrainingProgress } from '@/lib/training-progress';
+import { trainingOptionFeedback } from '@/lib/training-option-feedback';
 import './training.css';
 
-type Props = { progress: TrainingProgress; onChange: (change: (current: TrainingProgress) => TrainingProgress) => void; onBackup: () => void };
+type Props = { initialTarget?: { groupId: string; questionId: string }; progress: TrainingProgress; onChange: (change: (current: TrainingProgress) => TrainingProgress) => void; onBackup: () => void };
 type Tab = 'units' | 'cards' | 'review' | 'guide';
 const questionsById = Object.fromEntries(trainingData.questions.map(q => [q.id, q]));
 const mistakeLabels: Record<TrainingMistakeTag, string> = { knowledge: '知识缺口', structure: '结构错误', context: '语境误判', evidence: '证据不足', scope: '范围过大', expression: '表达遗漏' };
@@ -14,12 +15,13 @@ const textLines = (text: string) => text.split(/\r?\n/).filter(line => line.trim
 const isUnit = (group: TrainingUnit | TrainingCard): group is TrainingUnit => 'passages' in group;
 const focusElement = (id: string) => { const el = document.getElementById(id); el?.scrollIntoView({ block: 'start', behavior: 'instant' }); el?.focus({ preventScroll: true }); };
 
-export function GradedTraining({ progress, onChange, onBackup }: Props) {
-  const [tab, setTab] = useState<Tab>('units');
-  const [level, setLevel] = useState(1);
+export function GradedTraining({ progress, onChange, onBackup, initialTarget }: Props) {
+  const startingGroup = initialTarget && (trainingData.units.find(u => u.id === initialTarget.groupId) ?? trainingData.cards.find(c => c.id === initialTarget.groupId));
+  const [tab, setTab] = useState<Tab>(startingGroup && !isUnit(startingGroup) ? 'cards' : 'units');
+  const [level, setLevel] = useState(startingGroup?.level ?? 1);
   const [query, setQuery] = useState('');
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const jumpTo = useRef('');
+  const [activeId, setActiveId] = useState<string | null>(startingGroup?.id ?? null);
+  const jumpTo = useRef(initialTarget?.questionId ?? '');
   const [fontSize, setFontSize] = useState(22);
   const [showKnowledge, setShowKnowledge] = useState(false);
   const [message, setMessage] = useState('');
@@ -39,10 +41,17 @@ export function GradedTraining({ progress, onChange, onBackup }: Props) {
 
   useEffect(() => {
     setShowKnowledge(false); setMessage(''); setCancelRetry(false);
-    if (activeId) {
-      if (jumpTo.current) { focusElement(`training-q-${jumpTo.current}`); jumpTo.current = ''; }
-      else { headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }
-    }
+    if (!activeId) return;
+    const frame = requestAnimationFrame(() => {
+      if (jumpTo.current) {
+        focusElement(`training-q-${jumpTo.current}`);
+        jumpTo.current = '';
+      } else {
+        headingRef.current?.focus({ preventScroll: true });
+        headingRef.current?.scrollIntoView({ block: 'start' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [activeId]);
 
   const open = (id: string, questionId = '') => {
@@ -100,7 +109,7 @@ export function GradedTraining({ progress, onChange, onBackup }: Props) {
             {!latest && q.hints.length > 0 && <div className="training-hints">{q.hints.slice(0, run?.hints[q.id] ?? 0).map((hint, i) => <p key={i}>{hint}</p>)}{(run?.hints[q.id] ?? 0) < q.hints.length && <button onClick={() => onChange(current => revealTrainingHint(current, group.id, q.id))}>{run?.hints[q.id] ? '再看一层提示' : '需要一点线索'}</button>}<small>{run?.hints[q.id] ? '已记录使用提示，本组不计为首次独立作答。' : '按需使用，不影响继续学习；不会显示完整解析。'}</small></div>}
             {latest && <QuestionFeedback question={q} attempt={latest} onScore={indices => onChange(current => scoreTrainingRubric(current, group.id, q.id, indices))} onMistake={tag => onChange(current => setTrainingMistake(current, group.id, q.id, tag))} />}
           </article>)}
-          <div className="training-submit" id="training-submit" tabIndex={-1}>{!latest ? <><p>已作答 {groupQuestions.filter(q => drafts[q.id]?.trim()).length} / {groupQuestions.length} 题{isUnit(group) && !summary.trim() ? ' · 还需填写整体理解' : ''}</p><button className="training-primary" disabled={groupQuestions.some(q => !drafts[q.id]?.trim()) || (isUnit(group) && !summary.trim())} onClick={submit}>提交整组，核对证据</button><small>提交后保留本次答案。复练会另起一份，不改首次记录。</small></> : <><AttemptSummary attempt={latest} questions={groupQuestions} /><button className="training-primary" onClick={() => { onChange(current => retryTraining(current, group.id)); setMessage('已开始新的复练，首次作答仍保留。'); headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }}>收起答案，另起一次复练</button>{nextUnit && <button className="training-secondary" onClick={() => open(nextUnit.id)}>换一篇同级材料：{nextUnit.title} →</button>}<button className="training-secondary" onClick={() => navigate('review')}>查看需要回练的地方</button></>}<p role="status">{message}</p></div>
+          <div className="training-submit" id="training-submit" tabIndex={-1}>{!latest ? <><p>已作答 {groupQuestions.filter(q => drafts[q.id]?.trim()).length} / {groupQuestions.length} 题{isUnit(group) && !summary.trim() ? ' · 还需填写整体理解' : ''}</p><button className="training-primary" disabled={groupQuestions.some(q => !drafts[q.id]?.trim()) || (isUnit(group) && !summary.trim())} onClick={submit}>提交整组，核对证据</button><small>提交后保留本次答案。复练会另起一份，不改首次记录。</small></> : <><AttemptSummary attempt={latest} questions={groupQuestions} /><SubmissionReview attempt={latest} questions={groupQuestions} onReport={onBackup} /><button className="training-primary" onClick={() => { onChange(current => retryTraining(current, group.id)); setMessage('已开始新的复练，首次作答仍保留。'); headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }}>收起答案，另起一次复练</button>{nextUnit && <button className="training-secondary" onClick={() => open(nextUnit.id)}>换一篇同级材料：{nextUnit.title} →</button>}<button className="training-secondary" onClick={() => navigate('review')}>查看需要回练的地方</button></>}<p role="status">{message}</p></div>
           {!!run?.attempts.length && <details className="training-history"><summary>保留的作答记录 · {run.attempts.length} 次</summary>{run.attempts.map((attempt, index) => <section key={`${attempt.submittedAt}-${index}`}><h3>第 {index + 1} 次 · {attempt.kind === 'first' ? '首次' : '复练'}{Object.values(attempt.hints).some(n => n > 0) ? ' · 使用过提示' : ' · 未使用提示'}</h3><p>{new Date(attempt.submittedAt).toLocaleString('zh-CN')}</p><AttemptSummary attempt={attempt} questions={groupQuestions} />{(index < run.attempts.length - 1 || run.editing) && <details><summary>补评或修正这次简答自评</summary><p>只能按当时已写下的原答案核评，不把后来才想到的内容补算进去。</p>{groupQuestions.filter(q => q.kind === 'short').map(q => <HistoricalRubric key={q.id} question={q} attempt={attempt} onScore={indices => onChange(current => scoreTrainingRubric(current, group.id, q.id, indices, index))} />)}</details>}<details><summary>查看当时写下的内容</summary>{attempt.summary && <p>整体理解：{attempt.summary}</p>}{groupQuestions.map(q => <p key={q.id}><strong>{q.id}</strong> {q.kind === 'choice' ? q.options[Number(attempt.answers[q.id])] : attempt.answers[q.id]}</p>)}</details></section>)}</details>}
         </div>
       </div>
@@ -121,10 +130,55 @@ function AttemptSummary({ attempt, questions }: { attempt: TrainingAttempt; ques
   return <div className="training-attempt-summary"><p>客观题 <strong>{correct} / {choices.length}</strong>{shorts.length > 0 && <> · 简答已核评 <strong>{scored.length} / {shorts.length}</strong>{scored.length === shorts.length && <> · 自评分 <strong>{shortScore} / {shorts.reduce((sum, q) => sum + q.maxScore, 0)}</strong></>}</>}</p><small>{attempt.kind === 'retry' ? '复练记录，不替代首次独立作答。' : Object.values(attempt.hints).some(n => n > 0) ? '使用过提示，仅作辅助练习记录。' : '首次作答未使用页面提示。'} 简答为本人按评分点核评，不是系统语义判分。</small></div>;
 }
 
+function SubmissionReview({ attempt, questions, onReport }: { attempt: TrainingAttempt; questions: TrainingQuestion[]; onReport: () => void }) {
+  const toReview = questions.flatMap((q, index) => {
+    let reason: string;
+    if (q.kind === 'choice') {
+      if (Number(attempt.answers[q.id]) === q.answerIndex) return [];
+      reason = '再辨选项';
+    } else if (!Object.hasOwn(attempt.rubric, q.id)) {
+      reason = '待逐项核评';
+    } else {
+      const missing = q.rubric.length - attempt.rubric[q.id].length;
+      if (!missing) return [];
+      reason = '自评待补 ' + missing + ' 个得分点';
+    }
+    return [{ id: q.id, skill: q.skill, number: index + 1, reason }];
+  });
+  return <section className="submission-review"><h3>本次学情诊断</h3>
+    {toReview.length ? <><p>点一道题，回看原答和原文依据。</p><ul>{toReview.map(item =>
+      <li key={item.id}><button type="button" onClick={() => focusElement('training-q-' + item.id)}>第 {item.number} 题 · {item.skill} · {item.reason} ↑</button></li>)}</ul></>
+      : <p>本组选择均已答对，已提交的简答也已逐点核齐。换一篇同级材料，再试一次独立判断。</p>}
+    <button type="button" className="training-secondary" onClick={onReport}>查看我的学期报告 →</button>
+  </section>;
+}
+
 function QuestionFeedback({ question: q, attempt, onScore, onMistake }: { question: TrainingQuestion; attempt: TrainingAttempt; onScore: (indices: number[]) => void; onMistake: (tag: TrainingMistakeTag | '') => void }) {
   const assessed = Object.hasOwn(attempt.rubric, q.id);
   const points = attempt.rubric[q.id] ?? [];
-  return <section className="training-feedback"><h3>{q.kind === 'short' ? '对照评分点，核查自己的解释' : Number(attempt.answers[q.id]) === q.answerIndex ? '选项吻合，再讲清依据' : '这次选择需要再核对'}</h3><p><strong>参考答案：</strong>{q.answer}</p><p>{q.explanation}</p><div className="training-evidence"><strong>原文依据</strong><blockquote>{q.evidence}</blockquote><button onClick={() => focusElement('training-original')}>回完整原文核对 ↑</button></div>{q.optionNotes.length > 0 && <details><summary>逐项辨析：为什么成立或不成立？</summary>{q.optionNotes.map((note, i) => <p key={i}>{note}</p>)}</details>}{q.kind === 'short' && <fieldset className="training-rubric"><legend>逐点评分 · 只勾选自己的原答案已表达的内容</legend>{q.rubric.map((criterion, index) => <label key={index}><input type="checkbox" checked={points.includes(index)} onChange={() => onScore(points.includes(index) ? points.filter(n => n !== index) : [...points, index])} /><span>{criterion}</span></label>)}<p>{assessed ? `已记录自评 ${points.reduce((sum, index) => sum + q.rubricPoints[index], 0)} / ${q.maxScore} 分` : '尚未核评，当前没有记为零分。'}</p><button onClick={() => onScore([])}>这些评分点还没表达，按 0 分记录</button><small>{q.grading} 不必与参考答案逐字相同；存在有据异解时请老师核评。</small></fieldset>}<label className="training-mistake">这次主要需要回查什么？<select value={attempt.mistakes[q.id] ?? ''} onChange={e => { onMistake(e.target.value as TrainingMistakeTag | ''); }}><option value="">暂不分类</option>{Object.entries(mistakeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><small className="training-source-row">据表格「{q.sourceRow.sheet}」第 {q.sourceRow.row} 行；解析第 {q.answerSourceRow.row} 行。自编训练，非原卷评分。</small></section>;
+  const optionNotes = trainingOptionFeedback(q);
+  const chosen = Number(attempt.answers[q.id]);
+  const short = q.kind === 'short';
+  const matched = !short && chosen === q.answerIndex;
+  return <section className="training-feedback">
+    <h3>{short ? '对照评分点，核查自己的解释' : matched ? '选项吻合，再讲清依据' : '这次选择需要再核对'}</h3>
+    <ol className="answer-points">
+      <li><b>{short ? '参考作答' : '参考选项'}</b><p>{!short && q.answerIndex !== null ? q.answer + ' · ' + q.options[q.answerIndex] : q.answer}</p></li>
+      <li><b>原文依据</b><div className="training-evidence">{textLines(q.evidence).map((line, index) => <blockquote key={index}>{line}</blockquote>)}<button onClick={() => focusElement('training-original')}>回完整原文核对 ↑</button></div></li>
+      <li><b>怎样从原文得出判断</b><p>{q.explanation}</p></li>
+      {!short && !matched && optionNotes[chosen] && <li><b>核对我的选项</b><p>{optionNotes[chosen]}</p></li>}
+    </ol>
+    {optionNotes.length > 0 && <details><summary>逐项辨析{q.optionNotes.length ? '' : ' · 本站补充辨析'}</summary>{optionNotes.map((note, i) => <p key={i}>{note}</p>)}</details>}
+    {short && <fieldset className="training-rubric"><legend>逐点评分 · 只勾选自己的原答案已表达的内容</legend>
+      <p><b>我的原答</b> {attempt.answers[q.id]}</p>
+      {q.rubric.map((criterion, index) => <label key={index}><input type="checkbox" checked={points.includes(index)} onChange={() => onScore(points.includes(index) ? points.filter(n => n !== index) : [...points, index])} />
+        <span>{criterion}{assessed && <small>{points.includes(index) ? ' · 已覆盖' : ' · 待补充'}</small>}</span></label>)}
+      <p>{assessed ? `已记录自评 ${points.reduce((sum, index) => sum + q.rubricPoints[index], 0)} / ${q.maxScore} 分` : '尚未核评，当前没有记为零分。'}</p>
+      <button onClick={() => onScore([])}>这些评分点还没表达，按 0 分记录</button><small>{q.grading} 有不同解读时，可把依据交给老师核评。</small>
+    </fieldset>}
+    <label className="training-mistake">这次主要需要回查什么？<select value={attempt.mistakes[q.id] ?? ''} onChange={e => onMistake(e.target.value as TrainingMistakeTag | '')}><option value="">暂不分类</option>{Object.entries(mistakeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+    <small className="training-source-row">题目来自「{q.sourceRow.sheet}」第 {q.sourceRow.row} 行，参考答案见解析第 {q.answerSourceRow.row} 行。</small>
+  </section>;
 }
 
 function HistoricalRubric({ question: q, attempt, onScore }: { question: TrainingQuestion; attempt: TrainingAttempt; onScore: (indices: number[]) => void }) {

@@ -17,7 +17,8 @@
     "check:training-data": "node scripts/check-training-data.cjs",
     "check:training-progress": "node scripts/check-training-progress.cjs",
     "check:auth": "node scripts/check-email-auth.cjs",
-    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && pnpm check:play && pnpm check:attempt && pnpm check:flow && pnpm check:training-data && pnpm check:training-progress && pnpm check:auth && tsc --noEmit",
+    "check:semester": "node scripts/check-semester-report.cjs",
+    "check": "pnpm check:data && pnpm check:resources && pnpm check:progress && pnpm check:resource-progress && pnpm check:teaching && pnpm check:play && pnpm check:attempt && pnpm check:flow && pnpm check:training-data && pnpm check:training-progress && pnpm check:auth && pnpm check:semester && tsc --noEmit",
     "preview": "node scripts/preview.cjs"
   },
   "dependencies": {

@@ -1,4 +1,9 @@
 .training { padding: 22px 0 70px; }
+.submission-review { margin: 1rem 0; padding: 1rem; border: 1px solid #b9c9b8; border-left: 4px solid #496c55; background: #f6f7ee; color: #283d31; }
+.submission-review h3 { margin: 0; font: 600 1.2rem/1.5 var(--serif); }
+.submission-review ul { padding: 0; list-style: none; }
+.submission-review li button { text-align: left; padding: .5rem 0; text-decoration: underline; text-underline-offset: .2em; color: #325a45; }
+
 .training button { min-height: 44px; }
 .training-hero { display: flex; justify-content: space-between; gap: 36px; padding: 42px 48px; position: relative; overflow: hidden; border: 1px solid #d8e2d6; border-radius: 18px; background: linear-gradient(100deg,#eff2e8 40%,#eff2e8aa),url('/scholar-landscape-v2.webp') 85% 48% / cover; }
 .training-kicker { color: #9b603c; font-size: 12px; letter-spacing: .15em; margin: 0 0 16px; }

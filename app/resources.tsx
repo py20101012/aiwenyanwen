@@ -141,8 +141,11 @@ function ExamTraining({ set, answers, guidedAnswers, onTeach, onAnswer, onReset,
         onConfirm={value => onAnswer(question.id, value)}
         onLocate={() => onLocate(question.evidence, question.id)} locateLabel={`↑ 到选文 ${question.evidence.passageIndex + 1} 找依据`}
         explanation={<>
-          {guide && answer !== undefined && <p>{guide.optionNotes[answer]}</p>}
-          <p>{question.explanation}</p><blockquote>{question.evidence.quote}</blockquote>
+          <ol className="answer-points"><li><b>参考判断</b>{question.options[question.correctIndex]}</li>
+            <li><b>回到选文 {question.evidence.passageIndex + 1}</b><blockquote>{question.evidence.quote}</blockquote></li>
+            <li><b>为什么这样判断</b>{question.explanation}</li>
+            {guide && answer !== undefined && answer !== question.correctIndex && <li><b>我的选项错在哪里</b>{guide.optionNotes[answer]}</li>}
+          </ol>
           <button className="outline-button" onClick={() => onLocate(question.evidence, question.id)}>↑ 放回选文 {question.evidence.passageIndex + 1} 核对上下文</button>
           {guide && <>
             <details className="teaching-option-notes"><summary>逐项拆解：错在何处，怎样修正？</summary>{ordered.options.map((option, position) => <p key={option}><b>{String.fromCharCode(65 + position)}. {option}</b><br />{guide.optionNotes[question.options.indexOf(option)]}</p>)}</details>

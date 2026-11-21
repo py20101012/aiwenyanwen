@@ -1,6 +1,7 @@
 import type { Article } from "./content";
 import { emptyResources, restoreResources, resourceRevisions, type ResourceProgress } from "./resource-progress";
 import { restoreTraining, type TrainingProgress } from './training-progress';
+import { restoreTermActivity, type TermHistory } from './term-activity';
 
 export const STORAGE_KEY = "wenyan-path-progress-v1";
 export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams" | "play" | "training";
@@ -16,7 +17,7 @@ export type ArticleProgress = {
   conclusion: number | null;
   reflection: { scene: string; reasoning: string; whole: string };
 };
-export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress; training?: TrainingProgress };
+export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress; training?: TrainingProgress; termActivity?: TermHistory };
 export const emptyWord = (): WordProgress => ({ focus: 0, revealed: false, evidence: [], checked: false, transfer: null });
 export const emptyArticle = (): ArticleProgress => ({ selectedNoteId: null, words: {}, answers: {}, completed: false, stage: "reading", facts: [], factsChecked: false, conclusion: null, reflection: { scene: "", reasoning: "", whole: "" } });
 export const emptyProgress = (articles: Article[]): Progress => ({ view: "library", articleId: articles[0]?.id ?? "", entries: {}, favorites: [], reviewed: [], warmup: { step: 0, picked: null }, resources: emptyResources() });
@@ -163,6 +164,17 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     result.resources = resources.progress;
     const training = restoreTraining(saved.version === 6 && Object.hasOwn(data, 'training') ? data.training : undefined);
     if (saved.version === 6 && Object.hasOwn(data, 'training')) result.training = training.progress;
+    if (saved.version === 6 && Object.hasOwn(data, 'termActivity')) {
+      const savedExamRevisions = record(saved.resourceRevisions);
+      const compatibleExams = new Set(Object.keys(resourceRevisions).filter(id =>
+        Object.hasOwn(savedExamRevisions, id) && savedExamRevisions[id] === resourceRevisions[id]));
+      // A learner can clear today's answers while keeping a term's earlier submissions.
+      const compatibleCourses = new Set(articles.filter(article =>
+        compatibleArticleIds.has(article.id) || (!Object.hasOwn(entries, article.id) &&
+          Object.hasOwn(revisions, article.id) && revisions[article.id] === articleRevision(article))).map(article => article.id));
+      const history = restoreTermActivity(data.termActivity, articles, compatibleCourses, compatibleExams);
+      if (history) result.termActivity = history;
+    }
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
     const migrated = saved.version < 6 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length) || training.resetGroupIds.length > 0 || training.removedGroupIds.length > 0;
     const message = resetArticleIds.length

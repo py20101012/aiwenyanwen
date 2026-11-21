@@ -1,22 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Article } from "@/lib/content";
 import { levels } from "@/lib/curriculum";
-import { orderOptions } from "@/lib/option-order";
+import { buildMistakeNotebook, type ReviewTarget } from "@/lib/mistake-notebook";
+import { MistakeNotebook } from "./mistake-notebook";
+import { SemesterReport } from "./semester-report";
 import { restoreProgressWithReport, serializeProgress, type Progress } from "@/lib/progress";
 import { libraryTexts, examSets } from "@/lib/resources";
 import { examPractice } from "@/lib/exam-practice";
 import { teachingTasks } from '@/lib/teaching';
 import { knowledgeCards } from '@/lib/learning-play';
-import { getTrainingReview, emptyTraining } from '@/lib/training-progress';
+import { emptyTraining } from '@/lib/training-progress';
 
-export function Study({ articles, progress, onSelect, onChange, onRestore, onFavorite, onResource, onPlay, onTraining }: {
+export function Study({ articles, progress, onSelect, onChange, onRestore, onFavorite, onResource, onPlay, onTraining, onReviewQuestion }: {
   articles: Article[]; progress: Progress; onSelect: (article: Article, stage?: "reading" | "practice") => void;
   onChange: (progress: Progress) => void; onRestore: (progress: Progress) => void; onFavorite: (id: string) => void;
   onResource: (mode: "texts" | "exams", id?: string | null) => void;
   onPlay: () => void;
   onTraining: () => void;
+  onReviewQuestion: (target: ReviewTarget) => void;
 }) {
   const [tab, setTab] = useState("words");
   const [category, setCategory] = useState("all");
@@ -26,18 +29,20 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
   const [pendingRestore, setPendingRestore] = useState<Progress | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const importRequest = useRef(0);
+  useEffect(() => () => { importRequest.current += 1; }, []);
   const training = progress.training ?? emptyTraining();
   const trainingRuns = Object.values(training.groups);
-  const trainingReview = getTrainingReview(training);
+
   const completed = articles.filter((article) => progress.entries[article.id]?.completed);
   const active = articles.filter((article) => progress.entries[article.id] && !progress.entries[article.id].completed);
   const words = articles.flatMap((article) => article.notes.filter((note) => progress.entries[article.id]?.completed || progress.entries[article.id]?.words[note.id]?.revealed).map((note) => ({ article, note, key: `${article.id}:${note.id}` })));
   const visibleWords = words.filter(({ note, key }) => category === "all" || (category === "pending" ? !progress.reviewed.includes(key) : note.category === category));
-  const wrong = articles.flatMap((article) => article.questions.flatMap((question, index) => {
-    const answer = progress.entries[article.id]?.answers[index];
-    const ordered = orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`);
-    return answer !== undefined && answer !== ordered.correctIndex ? [{ article, question, answer: ordered.options[answer], correct: ordered.options[ordered.correctIndex], index }] : [];
-  }));
+  const notebook = useMemo(() => buildMistakeNotebook(progress, articles, true), [progress, articles]);
+  const courseWrong = notebook.filter(item => item.source === 'course' && !item.corrected).length;
+  const openNotebook = () => {
+    setTab('wrong');
+    requestAnimationFrame(() => { const heading = document.getElementById('mistake-book-title'); heading?.focus(); });
+  };
   const exportData = () => {
     const raw = serializeProgress(progress, articles);
     ++importRequest.current; setPendingRestore(null); setBackupText(raw);
@@ -72,12 +77,13 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
   };
   return <section className="study-page content-wrap">
     <div className="section-heading"><div><p className="eyebrow">我的学习 · 每一步都留下痕迹</p><h1 tabIndex={-1}>把读过的，慢慢变成自己的。</h1></div></div>
-    <div className="study-stats"><div><strong>{completed.length}<small> / 108</small></strong><span>完成篇后练习</span></div><div><strong>{active.length}</strong><span>正在学习</span></div><div><strong>{words.length}</strong><span>可复习词句</span></div><div><strong>{wrong.length}</strong><span>课程待订正题</span></div></div>
+    <div className="study-stats"><div><strong>{completed.length}<small> / 108</small></strong><span>完成篇后练习</span></div><div><strong>{active.length}</strong><span>正在学习</span></div><div><strong>{words.length}</strong><span>可复习词句</span></div><div><strong>{courseWrong}</strong><span>课程待订正题</span></div></div>
+    <SemesterReport progress={progress} onReview={openNotebook} />
     <div className="stage-summary">{levels.map((level) => <div key={level.id}><span>L{level.id} {level.name}</span><progress max={25} value={completed.filter((article) => article.level === level.id).length} /><small>{completed.filter((article) => article.level === level.id).length} / 25</small></div>)}</div>
     <p className="source-notice">上方统计为四级入门短课与经典短篇，不与五级训练混合定级。墨印表示完成练习，不代表已经掌握；复习标记由你自评。</p>
-    <section className="play-study-summary"><div><h2>我的五级训练册</h2><p>{trainingRuns.filter(run => run.attempts.length).length} / 70 组已提交 · {trainingRuns.filter(run => run.editing).length} 组草稿 · {trainingReview.length} 题待核评或订正。</p><small>首次、复练、提示和简答自评分分别保留，并包含在下方同一份备份中。</small></div><button className="outline-button" onClick={onTraining}>继续五级训练 →</button></section>
+    <section className="play-study-summary"><div><h2>我的五级训练册</h2><p>{trainingRuns.filter(run => run.attempts.length).length} / 70 组已提交 · {trainingRuns.filter(run => run.editing).length} 组草稿 · {notebook.filter(item => item.source === 'training' && !item.corrected).length} 题待核评或订正。</p><small>首次、复练、提示和简答自评分分别保留，并包含在下方同一份备份中。</small></div><button className="outline-button" onClick={onTraining}>继续五级训练 →</button></section>
     <section className="play-study-summary"><div><h2>我的互动足迹</h2><p>{Object.keys(progress.resources.play?.cards ?? {}).length} / {knowledgeCards.length} 张积累卡有自评 · {Object.values(progress.resources.play?.cards ?? {}).filter(card => card.status === 'again').length} 张还需温习 · {Object.values(progress.resources.play?.puzzles ?? {}).filter(puzzle => puzzle.checked).length} / 84 幅篇章拼图已核对。</p><small>自评与拼图核对不代表掌握；迁移题沿用原篇导学记录，不重复计分。</small></div><button className="outline-button" onClick={onPlay}>回到互动练习 →</button></section>
-    <div className="filter-tabs study-tabs" aria-label="学习记录类别">{[["resources", "名篇与真题"], ["words", "词句复习"], ["wrong", "课程错题"], ["notes", "课程手记"], ["active", "继续课程"], ["saved", "收藏课程"], ["completed", "课程完成"]].map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} aria-pressed={tab === value} onClick={() => { setTab(value); setLimit(20); }}>{label}</button>)}</div>
+    <div className="filter-tabs study-tabs" aria-label="学习记录类别">{[["resources", "名篇与真题"], ["words", "词句复习"], ["wrong", "自动错题本"], ["notes", "课程手记"], ["active", "继续课程"], ["saved", "收藏课程"], ["completed", "课程完成"]].map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} aria-pressed={tab === value} onClick={() => { setTab(value); setLimit(20); }}>{label}</button>)}</div>
     {tab === "resources" && (() => {
       const resources = progress.resources;
       const list = [...libraryTexts.map((item) => ({ ...item, mode: "texts" as const })), ...examSets.map((item) => ({ ...item, mode: "exams" as const }))].filter((item) => resources.bookmarks.includes(item.id) || resources.readIds.includes(item.id) || resources.notes[item.id]?.trim() || Object.keys(resources.examAnswers[item.id] ?? {}).length || Object.keys(resources.teaching?.[item.id]?.answers ?? {}).length || resources.play?.puzzles[item.id] || knowledgeCards.some(card => card.sourceId === item.id && resources.play?.cards[card.id]) || resources.selectedTextId === item.id || resources.selectedExamId === item.id);
@@ -103,7 +109,7 @@ export function Study({ articles, progress, onSelect, onChange, onRestore, onFav
       <div className="review-grid">{visibleWords.slice(0, limit).map(({ article, note, key }) => <article className="review-card" key={key}><small>{note.category} · {article.levelLabel ?? "经典短篇"} · {article.title}</small><h2>{note.term}</h2><p className="review-prompt">先在心里说一说：它在这篇文章里表达什么？</p><details><summary>翻开释义与线索</summary><p>{note.finalMeaning}</p><blockquote>{note.prompts[1]}</blockquote></details><div className="review-actions"><button onClick={() => onSelect(article, "reading")}>回原文</button><button aria-pressed={progress.reviewed.includes(key)} onClick={() => onChange({ ...progress, reviewed: progress.reviewed.includes(key) ? progress.reviewed.filter((item) => item !== key) : [...progress.reviewed, key] })}>{progress.reviewed.includes(key) ? "✓ 已复习 · 撤销" : "标记已复习"}</button></div></article>)}</div>
       {visibleWords.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>继续查看（还有 {visibleWords.length - limit} 条）</button>}
     </>}
-    {tab === "wrong" && <>{!wrong.length && <div className="empty-state"><h2>目前没有待订正的题</h2><p>练习中的错答会收在这里。修改为正确答案后，它会自动移出。</p></div>}<div className="review-grid">{wrong.slice(0, limit).map(({ article, question, answer, correct, index }) => <article className="review-card" key={`${article.id}-${index}`}><small>{article.title} · 第 {index + 1} 题</small><h3>{question.question}</h3><p>上次选择：{answer}</p><details><summary>查看解析</summary><p>参考答案：{correct}</p><p>{question.explanation}</p></details><button className="outline-button" onClick={() => onSelect(article, "practice")}>回到练习订正 →</button></article>)}</div>{wrong.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>查看更多错题</button>}</>}
+    {tab === "wrong" && <MistakeNotebook items={notebook} onOpen={onReviewQuestion} />}
     {["active", "saved", "completed"].includes(tab) && (() => {
       const list = tab === "active" ? active : tab === "completed" ? completed : articles.filter((article) => progress.favorites.includes(article.id));
       return <>{!list.length && <div className="empty-state"><h2>这里还没有篇目</h2><p>回到学习书房，挑一篇喜欢的开始吧。</p></div>}<div className="review-grid">{list.slice(0, limit).map((article) => <article className="review-card" key={article.id}><small>{article.levelLabel ?? "经典短篇"}</small><h2>{article.title}</h2><p>{article.mission}</p><div className="review-actions"><button onClick={() => onSelect(article, tab === "completed" ? "reading" : undefined)}>{tab === "completed" ? "再读一遍" : "打开篇目"} →</button>{tab === "saved" && <button onClick={() => onFavorite(article.id)}>取消收藏</button>}</div></article>)}</div>{list.length > limit && <button className="outline-button load-more" onClick={() => setLimit(limit + 20)}>查看更多篇目</button>}</>;
