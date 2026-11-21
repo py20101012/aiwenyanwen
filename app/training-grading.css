@@ -1,0 +1,50 @@
+.grading-desk, .grading-invitation { margin: 1rem 0 1.75rem; color: #253b30; overflow-wrap: anywhere; }
+.grading-desk { border: 1px solid #91aa92; border-radius: 14px; background: #fffef8; overflow: clip; scroll-margin-top: 1rem; }
+.grading-header, .grading-invitation { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.grading-header { padding: 1.25rem clamp(1rem, 4vw, 2.2rem); background: #234838; color: #fffdf1; }
+.grading-header p { margin: 0 0 .25rem; font-size: .85rem; color: #d2e3d2; }
+.grading-header h2, .grading-invitation h2 { margin: 0; font: 600 clamp(1.4rem, 2.5vw, 1.85rem)/1.45 var(--serif); }
+.grading-progress { min-width: 7rem; font-size: .88rem; }
+.grading-progress progress { display: block; width: 100%; height: .55rem; margin-top: .35rem; accent-color: #efcc84; }
+.grading-body { padding: clamp(1rem, 3.5vw, 2.2rem); }
+.grading-body h3 { margin: 0; font: 600 clamp(1.1rem, 2vw, 1.45rem)/1.65 var(--serif); scroll-margin-top: 1.5rem; }
+.grading-instruction,.grading-footnote { line-height: 1.7; color: #526054; }
+.grading-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; margin-block: 1rem; }
+.grading-comparison section, .grading-reference { padding: 1rem; border: 1px solid #d6ded2; border-radius: .5rem; background: #f3f6ee; }
+.grading-reference { background: #faf6e9; border-color: #e3dac3; }
+.grading-comparison h4, .grading-comparison p { margin: 0; }
+.grading-comparison p,.grading-evidence { margin-top: .45rem; white-space: pre-line; line-height: 1.8; }
+.grading-evidence { border-left: 3px solid #9bb297; padding-left: .85rem; }
+.grading-evidence b { display: block; }
+
+.grading-reference summary, .grading-long-answer summary { cursor: pointer; color: #345e48; line-height: 1.6; }
+.grading-reference[open] h4 { margin-top: .6rem; }
+.grading-long-answer summary span { text-decoration: underline; text-underline-offset: .17em; }
+.grading-zero { background: #f8f7f2; }
+.grading-criteria { margin: 1.3rem 0 .7rem; min-width: 0; border: 0; padding: 0; }
+.grading-criteria legend { margin-bottom: .5rem; font-weight: 600; }
+.grading-criteria label { display: flex; align-items: flex-start; gap: .65rem; padding: .8rem; margin: .35rem 0; cursor: pointer; border: 1px solid #c7d1c2; border-radius: .5rem; line-height: 1.55; }
+.grading-criteria label:has(input:checked) { background: #eaf3e6; border-color: #65816b; }
+.grading-criteria input[type=checkbox] { width: 1.15rem; height: 1.15rem; min-height: 0; padding: 0; margin: .16rem 0 0; flex-shrink: 0; accent-color: #35614a; }
+.grading-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.grading-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.grading-draft { margin: .65rem 0; }
+.grading-footnote { margin: .7rem 0 0; font-size: .84rem; }
+.grading-invitation { padding: 1.2rem clamp(1rem, 3vw, 1.7rem); background: #ecf1e5; border: 1px solid #b5c4ab; border-left: 4px solid #40674c; border-radius: .65rem; }
+.grading-invitation button { flex-shrink: 0; }
+.grading-invitation p { margin: .25rem 0 0; line-height: 1.65; }
+.grading-results { list-style: none; padding: 0; }
+.grading-results li { padding: .7rem 0; border-top: 1px solid #d2dcd0; }
+.grading-results li div { display: flex; gap: 1rem; }
+.grading-results button { text-decoration: underline; text-underline-offset: .2em; color: #305b42; }
+@media (max-width: 600px) {
+  .grading-invitation { align-items: stretch; flex-direction: column; gap: .7rem; }
+  .grading-comparison { grid-template-columns: 1fr; margin-block: .5rem; gap: .4rem; }
+  .grading-comparison section, .grading-reference { padding: .6rem .75rem; }
+  .grading-reference summary, .grading-long-answer summary { display: list-item; min-height: 44px; align-content: center; }
+  .grading-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; padding: .85rem 1rem; }
+  .grading-progress { min-width: 0; }
+  .grading-instruction { margin-block: .25rem .5rem; }
+  .grading-criteria { margin-top: .8rem; }
+  .grading-actions button { flex: 1 1 auto; }
+}

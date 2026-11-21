@@ -228,6 +228,43 @@ for (let index = 0; index < readingMethods.length; index++) {
 }
 workshop.unmount();
 
+// Checkbox edits are local. Only the explicit confirm action publishes a score.
+const { trainingData } = require('../lib/training-data.ts');
+const essay = trainingData.questions.find(question => question.kind === 'short');
+const confirmedPoints = [];
+let pauses = 0;
+const checklistProps = {
+  question: essay, hasNext: true,
+  onConfirm: points => confirmedPoints.push([...points]), onLeave: () => { pauses++; },
+};
+const checklist = makeHarness('app/training-grading.tsx', 'PointChecklist', checklistProps);
+const tick = (component, checked) => {
+  component.find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked } });
+  component.render();
+};
+const action = (component, label) => component.find(node => node.type === 'button' && label.test(textOf(node))).props.onClick();
+tick(checklist, true);
+assert.deepEqual(confirmedPoints, []);
+action(checklist, /稍后核评/);
+assert.equal(pauses, 1);
+assert.deepEqual(confirmedPoints, []);
+checklist.unmount();
+const reopened = makeHarness('app/training-grading.tsx', 'PointChecklist', checklistProps);
+assert.equal(reopened.find(node => node.type === 'input').props.checked, false);
+assert.equal(reopened.find(node => node.type === 'button' && /确认 0 分/.test(textOf(node))).props.disabled, true);
+reopened.find(node => node.type === 'label' && /本题评 0 分/.test(textOf(node))).props.children[0].props.onChange({ target: { checked: true } });
+reopened.render();
+action(reopened, /确认 0 分/);
+assert.deepEqual(confirmedPoints, [[]], 'explicit zero remains distinguishable from pending');
+tick(reopened, true);
+action(reopened, /下一题/);
+assert.deepEqual(confirmedPoints, [[], [0]]);
+reopened.unmount();
+const revisit = makeHarness('app/training-grading.tsx', 'PointChecklist', { ...checklistProps, saved: [0], hasNext: false });
+assert.equal(revisit.find(node => node.type === 'input').props.checked, true);
+assert.ok(revisit.find(node => node.type === 'button' && /完成核评/.test(textOf(node))));
+revisit.unmount();
+
 assert.equal(articles.length, 108);
 assert.equal(courseQuestions, 399);
 assert.equal(readingNotes, 218);

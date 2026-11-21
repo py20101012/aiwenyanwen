@@ -5,7 +5,14 @@
 .submission-review li button { text-align: left; padding: .5rem 0; text-decoration: underline; text-underline-offset: .2em; color: #325a45; }
 
 .training button { min-height: 44px; }
+.training-reading-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-top: 1.2rem; padding-top: .85rem; border-top: 1px solid #cbd4c1; }
+.training-reading-next > span { font-size: .875rem; color: #4f6351; }
+.training-inline-next { display: flex; justify-content: flex-end; margin-top: .65rem; }
+.training .training-draft-next { display: inline-flex; align-items: center; gap: .65rem; padding: .55rem .95rem; border: 1px solid #547355; border-radius: .5rem; background: #edf3e7; color: #294f3a; font-weight: 600; }
+.training .training-draft-next:focus-visible { outline: 3px solid #486849; outline-offset: 3px; }
+#training-summary-input { scroll-margin-block-start: 1.5rem; }
 .training-hero { display: flex; justify-content: space-between; gap: 36px; padding: 42px 48px; position: relative; overflow: hidden; border: 1px solid #d8e2d6; border-radius: 18px; background: linear-gradient(100deg,#eff2e8 40%,#eff2e8aa),url('/scholar-landscape-v2.webp') 85% 48% / cover; }
+.training .training-start { margin-top: 1rem; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
 .training-kicker { color: #9b603c; font-size: 12px; letter-spacing: .15em; margin: 0 0 16px; }
 .training-hero h1 { font-size: clamp(32px,4.1vw,51px); line-height: 1.45; margin: 0 0 22px; letter-spacing: .04em; }
 .training-hero h1 em { font-style: normal; color: #3d715d; }
