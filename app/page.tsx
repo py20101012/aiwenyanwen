@@ -161,13 +161,13 @@ export default function Home() {
   return (
     <main>
       <header className="site-header has-column-menu">
-        <button className="brand" onClick={() => setView("library")} aria-label="回到文章列表">
+        <button className="brand" disabled={!ready} onClick={() => setView("library")} aria-label="回到文章列表">
           <span className="brand-mark">文</span><span>文言小径</span>
         </button>
-        <SiteNavigation view={view} onNavigate={target => {
+        {ready ? <SiteNavigation view={view} onNavigate={target => {
           if (target === "texts" || target === "exams") openResources(target);
           else setView(target);
-        }} />
+        }} /> : <button type="button" className="site-navigation-toggle" disabled>菜单</button>}
         {emailAuthConfigured && <EmailAccount />}
       </header>
 

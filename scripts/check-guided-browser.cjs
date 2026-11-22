@@ -389,6 +389,13 @@ async function run() {
   await fs.access(path.join(out, 'index.html'));
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
   try {
+    const loading = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      await loadOffline(loading);
+      const page = await loading.newPage();
+      await page.goto(origin);
+      assert.ok(await page.getByRole('button', { name: '菜单', exact: true }).isDisabled(), 'the menu must wait for the saved workspace');
+    } finally { await loading.close(); }
     for (const width of [320, 390, 1280]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 844 }, isMobile: width < 800, hasTouch: width < 800,
