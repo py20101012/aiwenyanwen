@@ -6,10 +6,11 @@ import type { TrainingCard, TrainingQuestion, TrainingTable, TrainingUnit } from
 import { cancelTrainingRetry, getLevelAdvice, getTrainingReview, revealTrainingHint, retryTraining, saveTrainingDraft, saveTrainingSummary, scoreTrainingRubric, setTrainingMistake, submitTraining, type TrainingAttempt, type TrainingMistakeTag, type TrainingProgress } from '@/lib/training-progress';
 import { trainingOptionFeedback } from '@/lib/training-option-feedback';
 import { TrainingGrading } from './training-grading';
+import { LearningMilestone } from './learning-milestone';
 import './training.css';
 
 type Props = { initialTarget?: { groupId: string; questionId: string }; progress: TrainingProgress; onChange: (change: (current: TrainingProgress) => TrainingProgress) => void; onBackup: () => void };
-type GradingSession = { groupId: string; attemptIndex: number; questionId: string | null; paused?: boolean };
+type GradingSession = { groupId: string; attemptIndex: number; questionId: string | null; paused?: boolean; celebrate?: boolean };
 type Tab = 'units' | 'cards' | 'review' | 'guide';
 const questionsById = Object.fromEntries(trainingData.questions.map(q => [q.id, q]));
 const mistakeLabels: Record<TrainingMistakeTag, string> = { knowledge: '知识缺口', structure: '结构错误', context: '语境误判', evidence: '证据不足', scope: '范围过大', expression: '表达遗漏' };
@@ -36,6 +37,7 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
   const [fontSize, setFontSize] = useState(22);
   const [showKnowledge, setShowKnowledge] = useState(false);
   const [message, setMessage] = useState('');
+  const [cardSubmission, setCardSubmission] = useState<{ groupId: string; number: number } | null>(null);
   const [cancelRetry, setCancelRetry] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const group = trainingData.units.find(u => u.id === activeId) ?? trainingData.cards.find(c => c.id === activeId);
@@ -43,6 +45,7 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
   const advice = useMemo(() => getLevelAdvice(progress, level), [progress, level]);
   const run = group ? progress.groups[group.id] : undefined;
   const latest = run && !run.editing ? run.attempts.at(-1) : undefined;
+  const freshCard = !!latest && cardSubmission?.groupId === activeId && cardSubmission?.number === run?.attempts.length;
   const groupQuestions = group?.questionIds.map(id => questionsById[id]) ?? [];
   const gradingSession = grading && grading.groupId === activeId && run?.attempts[grading.attemptIndex] ? grading : null;
   const activeGrading = gradingSession?.paused ? null : gradingSession;
@@ -99,14 +102,21 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
     return () => cancelAnimationFrame(frame);
   }, [activeId]);
 
+  useEffect(() => {
+    if (!freshCard) return;
+    const frame = requestAnimationFrame(() => focusElement('training-submit'));
+    return () => cancelAnimationFrame(frame);
+  }, [freshCard]);
+
   const open = (id: string, questionId = '') => {
     const found = trainingData.units.find(u => u.id === id) ?? trainingData.cards.find(c => c.id === id);
     if (!found) return;
     setGrading(null);
+    setCardSubmission(null);
     jumpTo.current = questionId;
     setLevel(found.level); setTab(isUnit(found) ? 'units' : 'cards'); setActiveId(id);
   };
-  const openGrading = (groupId: string, attemptIndex: number, questionId: string | null) => {
+  const openGrading = (groupId: string, attemptIndex: number, questionId: string | null, celebrate = false) => {
     if (activeGrading?.groupId === groupId && activeGrading.attemptIndex === attemptIndex && activeGrading.questionId === questionId) {
       document.getElementById('grading-question-heading')?.focus({ preventScroll: true });
       document.getElementById('training-grading')?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -116,7 +126,7 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
       open(groupId);
       jumpTo.current = 'grading';
     }
-    setGrading({ groupId, attemptIndex, questionId });
+    setGrading({ groupId, attemptIndex, questionId, celebrate });
   };
   const resumeAttempt = (attemptIndex: number, questionId?: string) => {
     const attempt = run?.attempts[attemptIndex];
@@ -133,7 +143,8 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
     if (!group) return;
     onChange(current => submitTraining(current, group.id));
     if (shortQuestions.length > 0) openGrading(group.id, run?.attempts.length ?? 0, shortQuestions[0].id);
-    setMessage(shortQuestions.length ? '本组已提交，请逐题确认简答得分。' : '本组已提交，选择题已核对。');
+    else setCardSubmission({ groupId: group.id, number: (run?.attempts.length ?? 0) + 1 });
+    setMessage(shortQuestions.length ? '本组已提交，请逐题确认简答得分。' : '');
   };
   const nextUnit = group && isUnit(group) ? trainingData.units.find(u => u.level === group.level && u.id !== group.id && !progress.groups[u.id]?.attempts.length)
     ?? trainingData.units.find(u => u.level === group.level && u.id !== group.id) : undefined;
@@ -172,12 +183,13 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
       <div className="training-activity-heading"><button className="training-back" onClick={() => { setActiveId(null); setMessage(''); }}>← 返回{isUnit(group) ? '阅读目录' : '知识卡'}</button><span>{group.id} · L{group.level} · {run?.attempts.length ? '首次记录已保留' : '首次训练'}</span><h1 ref={headingRef} tabIndex={-1}>{group.title}</h1><p>{isUnit(group) ? group.goals.replace(/\n/g, ' · ') : group.module}</p></div>
       {activeGrading && run ? <TrainingGrading key={group.id + ':' + activeGrading.attemptIndex} title={group.title}
         attemptNumber={activeGrading.attemptIndex + 1} attempt={run.attempts[activeGrading.attemptIndex]} questions={groupQuestions}
-        currentId={activeGrading.questionId} onPick={id => openGrading(group.id, activeGrading.attemptIndex, id)}
+        celebrate={activeGrading.celebrate} currentId={activeGrading.questionId} onPick={id => openGrading(group.id, activeGrading.attemptIndex, id)}
         onConfirm={(id, points) => {
           const target = activeGrading.attemptIndex;
           onChange(current => scoreTrainingRubric(current, group.id, id, points, target));
           const next = firstUnscored(run.attempts[target], shortQuestions.filter(q => q.id !== id));
-          openGrading(group.id, target, next?.id ?? null);
+          const newlyFinished = !next && !Object.hasOwn(run.attempts[target].rubric, id);
+          openGrading(group.id, target, next?.id ?? null, newlyFinished);
         }}
         onLeave={() => { setGrading({ ...activeGrading, paused: true }); requestAnimationFrame(() => focusElement('grading-resume')); }}
         onReport={onBackup} />
@@ -206,7 +218,7 @@ export function GradedTraining({ progress, onChange, onBackup, initialTarget }: 
             {!latest && answeringPart === q.id && drafts[q.id]?.trim() && <div className="training-inline-next">{draftNext}</div>}
             {latest && <QuestionFeedback question={q} attempt={latest} onReview={() => resumeAttempt(run!.attempts.length - 1, q.id)} onMistake={tag => onChange(current => setTrainingMistake(current, group.id, q.id, tag))} />}
           </article>)}
-          <div className="training-submit" id="training-submit" tabIndex={-1}>{!latest ? <><p>已作答 {groupQuestions.filter(q => drafts[q.id]?.trim()).length} / {groupQuestions.length} 题{isUnit(group) && !summary.trim() ? ' · 还需填写整体理解' : ''}</p><button className="training-primary" disabled={groupQuestions.some(q => !drafts[q.id]?.trim()) || (isUnit(group) && !summary.trim())} onClick={submit}>提交整组，核对证据</button><small>提交后保留本次答案。复练会另起一份，不改首次记录。</small></> : <><AttemptSummary attempt={latest} questions={groupQuestions} /><SubmissionReview attempt={latest} questions={groupQuestions} onReport={onBackup} /><button className="training-primary" onClick={() => { setGrading(null); onChange(current => retryTraining(current, group.id)); setMessage('已开始新的复练，首次作答仍保留。'); headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }}>收起答案，另起一次复练</button>{nextUnit && <button className="training-secondary" onClick={() => open(nextUnit.id)}>换一篇同级材料：{nextUnit.title} →</button>}<button className="training-secondary" onClick={() => navigate('review')}>查看需要回练的地方</button></>}<p role="status">{message}</p></div>
+          <div className="training-submit" id="training-submit" tabIndex={-1}>{!latest ? <><p>已作答 {groupQuestions.filter(q => drafts[q.id]?.trim()).length} / {groupQuestions.length} 题{isUnit(group) && !summary.trim() ? ' · 还需填写整体理解' : ''}</p><button className="training-primary" disabled={groupQuestions.some(q => !drafts[q.id]?.trim()) || (isUnit(group) && !summary.trim())} onClick={submit}>提交整组，核对证据</button><small>提交后保留本次答案。复练会另起一份，不改首次记录。</small></> : <>{isUnit(group) && <AttemptSummary attempt={latest} questions={groupQuestions} />}<SubmissionReview attempt={latest} questions={groupQuestions} onReport={onBackup} cardStatus={isUnit(group) ? undefined : freshCard ? 'new' : 'review'} previous={run?.attempts.at(-2)} /><button className="training-primary" onClick={() => { setGrading(null); setCardSubmission(null); onChange(current => retryTraining(current, group.id)); setMessage('已开始新的复练，首次作答仍保留。'); headingRef.current?.focus(); headingRef.current?.scrollIntoView({ block: 'start' }); }}>收起答案，另起一次复练</button>{nextUnit && <button className="training-secondary" onClick={() => open(nextUnit.id)}>换一篇同级材料：{nextUnit.title} →</button>}<button className="training-secondary" onClick={() => navigate('review')}>查看需要回练的地方</button></>}<p role="status">{message}</p></div>
           {!!run?.attempts.length && <details className="training-history"><summary>保留的作答记录 · {run.attempts.length} 次</summary>{run.attempts.map((attempt, index) => <section key={`${attempt.submittedAt}-${index}`}><h3>第 {index + 1} 次 · {attempt.kind === 'first' ? '首次' : '复练'}{Object.values(attempt.hints).some(n => n > 0) ? ' · 使用过提示' : ' · 未使用提示'}</h3><p>{new Date(attempt.submittedAt).toLocaleString('zh-CN')}</p><AttemptSummary attempt={attempt} questions={groupQuestions} />{shortQuestions.length > 0 && <button type="button" className="training-secondary" onClick={() => resumeAttempt(index)}>核对第 {index + 1} 次提交的简答</button>}<details><summary>查看当时写下的内容</summary>{attempt.summary && <p>整体理解：{attempt.summary}</p>}{groupQuestions.map(q => <p key={q.id}><strong>{q.id}</strong> {q.kind === 'choice' ? q.options[Number(attempt.answers[q.id])] : attempt.answers[q.id]}</p>)}</details></section>)}</details>}
         </div>
       </div>
@@ -227,7 +239,10 @@ function AttemptSummary({ attempt, questions }: { attempt: TrainingAttempt; ques
   return <div className="training-attempt-summary"><p>客观题 <strong>{correct} / {choices.length}</strong>{shorts.length > 0 && <> · 简答已核评 <strong>{scored.length} / {shorts.length}</strong>{scored.length === shorts.length && <> · 自评分 <strong>{shortScore} / {shorts.reduce((sum, q) => sum + q.maxScore, 0)}</strong></>}</>}</p><small>{attempt.kind === 'retry' ? '复练记录，不替代首次独立作答。' : Object.values(attempt.hints).some(n => n > 0) ? '使用过提示，仅作辅助练习记录。' : '首次作答未使用页面提示。'} 简答为本人按评分点核评，不是系统语义判分。</small></div>;
 }
 
-function SubmissionReview({ attempt, questions, onReport }: { attempt: TrainingAttempt; questions: TrainingQuestion[]; onReport: () => void }) {
+function SubmissionReview({ attempt, questions, onReport, cardStatus, previous }: {
+  attempt: TrainingAttempt; questions: TrainingQuestion[]; onReport: () => void;
+  cardStatus?: 'new' | 'review'; previous?: TrainingAttempt;
+}) {
   const toReview = questions.flatMap((q, index) => {
     let reason: string;
     if (q.kind === 'choice') {
@@ -242,10 +257,19 @@ function SubmissionReview({ attempt, questions, onReport }: { attempt: TrainingA
     }
     return [{ id: q.id, skill: q.skill, number: index + 1, reason }];
   });
-  return <section className="submission-review"><h3>本次学情诊断</h3>
-    {toReview.length ? <><p>点一道题，回看原答和原文依据。</p><ul>{toReview.map(item =>
+  const improved = cardStatus && previous ? questions.flatMap((q, index) =>
+    q.kind === 'choice' && previous.answers[q.id] !== String(q.answerIndex) && attempt.answers[q.id] === String(q.answerIndex) ? [index + 1] : []
+  ) : [];
+  const progressNote = improved.length ? `上次答错的第 ${improved.join('、')} 题，这次答对了。` : '';
+  return <section className="submission-review">
+    {cardStatus ? <LearningMilestone title="知识卡完成" celebrate={cardStatus === 'new'}
+      detail={toReview.length
+        ? `本卡答对 ${questions.length - toReview.length} 题，还有 ${toReview.length} 题可以订正。${progressNote}点题号，回读原句。`
+        : `本卡 ${questions.length} 题全部答对。${progressNote || '合上解析，试着用自己的话讲清其中一个判断。'}`} />
+      : <h3>本次学情诊断</h3>}
+    {toReview.length ? <>{!cardStatus && <p>点一道题，回看原答和原文依据。</p>}<ul>{toReview.map(item =>
       <li key={item.id}><button type="button" onClick={() => focusElement('training-q-' + item.id)}>第 {item.number} 题 · {item.skill} · {item.reason} ↑</button></li>)}</ul></>
-      : <p>本组选择均已答对，已提交的简答也已逐点核齐。换一篇同级材料，再试一次独立判断。</p>}
+      : !cardStatus && <p>本组选择均已答对，已提交的简答也已逐点核齐。换一篇同级材料，再试一次独立判断。</p>}
     <button type="button" className="training-secondary" onClick={onReport}>查看我的学期报告 →</button>
   </section>;
 }

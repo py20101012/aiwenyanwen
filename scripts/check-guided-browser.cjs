@@ -16,6 +16,7 @@ require.extensions['.ts'] = (module, file) => {
 const { articles } = require('../lib/content.ts');
 const { orderOptions } = require('../lib/option-order.ts');
 const { STORAGE_KEY } = require('../lib/progress.ts');
+const { trainingData } = require('../lib/training-data.ts');
 const out = path.resolve(__dirname, '../out');
 const origin = 'http://localhost:30247';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
@@ -40,6 +41,23 @@ const focused = (page, id) => page.waitForFunction(expected => document.activeEl
 const progress = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).data, STORAGE_KEY);
 const rubric = async page => (await progress(page)).training.groups.V01.attempts.at(-1).rubric;
 const confirmChoice = (section, n) => section.locator('label').filter({ has: section.page().locator('input[type="radio"][value="' + n + '"]') }).click();
+
+async function milestone(scope, fresh) {
+  const card = scope.locator('.learning-milestone');
+  await card.waitFor();
+  assert.equal(await card.getAttribute('data-celebrate') === 'true', fresh, 'celebration must follow an actual completion transition');
+  const style = await card.locator('.learning-milestone-seal').evaluate(seal => {
+    const css = getComputedStyle(seal);
+    return { name: css.animationName, repeat: css.animationIterationCount, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  });
+  if (fresh && !style.reduced) {
+    assert.equal(style.name, 'learning-stamp-in');
+    assert.equal(style.repeat, '1');
+  } else {
+    assert.equal(style.name, 'none', 'no stamp animation on replay or when reduced motion is enabled');
+  }
+  return (await card.innerText()).replace(/\s+/g, ' ').trim();
+}
 
 async function checkCourse(page) {
   await page.locator('.scholar-start-button').click();
@@ -69,6 +87,13 @@ async function checkCourse(page) {
     await section.locator('.course-followup').click();
     if (index + 1 < lesson.questions.length) await focused(page, 'course-question-' + (index + 1));
   }
+  const firstResult = await milestone(page, true);
+  assert.ok(firstResult.includes('首次完成《' + lesson.title + '》'));
+  assert.doesNotMatch(firstResult, /全部答对|满分|全部掌握/);
+  assert.equal(await page.locator('#course-result-next button').count(), 1);
+  await page.reload();
+  const history = await milestone(page, false);
+  assert.ok(history.includes(lesson.title));
   await page.locator('#course-result-next').getByRole('button', { name: /订正第 1 题/ }).click();
   await focused(page, 'course-question-0');
   const first = lesson.questions[0];
@@ -76,8 +101,14 @@ async function checkCourse(page) {
   await section.getByRole('button', { name: /收起解释，再试一次/ }).click();
   const correct = orderOptions(first.options, first.correctIndex, lesson.id + '-q0').correctIndex;
   await confirmChoice(section.locator('.attempt-choice'), correct);
+  assert.equal(await section.locator('.course-correction-receipt').count(), 0, 'an unconfirmed selection is not a correction');
   await section.getByRole('button', { name: '想好了，核对判断' }).click();
+  assert.match(await section.locator('.course-correction-receipt').innerText(), /第\s*1\s*题已订正/);
   await section.locator('.course-followup').click();
+  const correction = await milestone(page, true);
+  assert.match(correction, /本轮订正\s*1\s*题/);
+  assert.match(correction, /第\s*1\s*题/);
+  assert.ok(correction.includes(lesson.questions.length + ' 道题全部答对'));
   await page.locator('#course-result-next').getByRole('button', { name: /学习《/ }).click();
   await page.locator('#course-after-reading').waitFor();
   assert.notEqual((await progress(page)).articleId, lesson.id);
@@ -112,6 +143,7 @@ async function checkGrading(page) {
   const visibleHeader = await panel.locator('header').boundingBox();
   assert.ok(visibleHeader && visibleHeader.y >= -1 && visibleHeader.y < 300, 'show grading title and progress immediately after submission');
   assert.equal(await panel.getByRole('progressbar').getAttribute('value'), '0');
+  assert.equal(await panel.locator('.learning-milestone[data-celebrate="true"]').count(), 0);
   assert.match(await heading.innerText(), /第\s*4\s*题/);
   assert.match(await panel.innerText(), /我的原答 4/);
   await panel.getByRole('checkbox').first().check();
@@ -132,14 +164,25 @@ async function checkGrading(page) {
   await panel.getByRole('checkbox', { name: /本题评 0 分/ }).check();
   await panel.getByRole('button', { name: /确认.*0.*分/ }).click();
   assert.match(await heading.innerText(), /第\s*6\s*题/);
+  assert.equal(await panel.locator('.learning-milestone[data-celebrate="true"]').count(), 0, 'pending essays must not earn a completion stamp');
   await panel.getByRole('checkbox').first().check();
   await panel.getByRole('button', { name: /确认.*1.*分/ }).click();
   assert.deepEqual(await rubric(page), { V01Q4: [0], V01Q5: [], V01Q6: [0] });
   assert.equal(await panel.getByRole('progressbar').getAttribute('value'), '3');
+  const complete = await milestone(panel, true);
+  assert.match(complete, /简答核评完成/);
+  assert.match(complete, /自评.{0,10}2\s*\/\s*9\s*分/);
+  assert.doesNotMatch(complete, /全部答对|覆盖了全部|全部掌握|满分/);
   await page.getByRole('button', { name: /修改第 4 题核评/ }).click();
   await heading.waitFor();
   assert.match(await heading.innerText(), /第\s*4\s*题/);
   assert.equal(await panel.getByRole('checkbox').first().isChecked(), true);
+  await panel.getByRole('button', { name: /确认.*1.*分/ }).click();
+  assert.match(await milestone(panel, false), /2\s*\/\s*9/);
+  await page.reload();
+  await page.locator('.training-book').filter({ hasText: 'V01 /' }).click();
+  await page.getByRole('button', { name: /查看核评结果/ }).first().click();
+  assert.match(await milestone(panel, false), /2\s*\/\s*9/);
 }
 
 async function checkCard(page) {
@@ -147,8 +190,13 @@ async function checkCard(page) {
   await page.locator('.training-book').filter({ hasText: 'K001 /' }).click();
   await page.locator('.training-question').nth(1).waitFor();
   assert.equal(await page.locator('.training-question').count(), 2);
+  const correctOptions = [];
   for (const q of await page.locator('.training-question').all()) {
-    const choice = q.locator('.training-options label').first();
+    const id = (await q.getAttribute('id')).replace('training-q-', '');
+    const item = trainingData.questions.find(question => question.id === id);
+    const index = correctOptions.length ? item.answerIndex : (item.answerIndex + 1) % item.options.length;
+    correctOptions.push(item.answerIndex);
+    const choice = q.locator('.training-options label').nth(index);
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await choice.tap();
     else await choice.click();
     assert.equal(await q.locator('input:checked').count(), 1, 'card ' + await q.getAttribute('id') + ' should accept the chosen option');
@@ -159,6 +207,49 @@ async function checkCard(page) {
   const saved = (await progress(page)).training.groups.K001.attempts;
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0].rubric, {});
+  const result = await milestone(page.locator('#training-submit'), true);
+  assert.match(result, /知识卡完成/);
+  assert.match(result, /答对\s*1\s*题/);
+  assert.doesNotMatch(result, /全部答对|满分|全部掌握/);
+  assert.doesNotMatch(result, /上次答错/);
+  await page.reload();
+  await page.getByRole('navigation', { name: '五级训练栏目' }).getByRole('button', { name: '积累与运用' }).click();
+  await page.locator('.training-book').filter({ hasText: 'K001 /' }).click();
+  await milestone(page.locator('#training-submit'), false);
+  await page.getByRole('button', { name: /另起一次复练/ }).click();
+  assert.equal(await page.locator('#training-submit .learning-milestone').count(), 0);
+  const questions = page.locator('.training-question');
+  for (const [index, answer] of correctOptions.entries()) {
+    await questions.nth(index).locator('.training-options label').nth(answer).click();
+  }
+  await page.locator('#training-submit').getByRole('button', { name: /提交整组/ }).click();
+  const retry = await milestone(page.locator('#training-submit'), true);
+  assert.match(retry, /2\s*题全部答对/);
+  assert.match(retry, /上次答错的第\s*1\s*题，这次答对了/);
+  assert.equal((await progress(page)).training.groups.K001.attempts.length, 2);
+}
+
+async function checkPuzzle(page) {
+  const { readingLessons } = require('../lib/teaching.ts');
+  await nav(page).getByRole('button', { name: '名篇阅读' }).click();
+  await page.locator('.resource-card').first().click();
+  const id = (await progress(page)).resources.selectedTextId;
+  const route = readingLessons[id].route;
+  const puzzle = page.locator('.reading-puzzle');
+  const check = puzzle.locator('.reading-puzzle-check');
+  // Swap the first two quotes before checking, then fix them in the actual board.
+  const swapped = [route[1], route[0], ...route.slice(2)];
+  for (const part of swapped) {
+    await puzzle.locator('.reading-puzzle-pick').filter({ hasText: part.quote }).click();
+  }
+  await check.click();
+  await puzzle.locator('.reading-puzzle-result').waitFor();
+  assert.equal(await puzzle.locator('.learning-milestone').count(), 0);
+  await puzzle.locator('.reading-puzzle-sequence li').nth(1).getByRole('button', { name: /上移$/ }).click();
+  await check.click();
+  assert.match(await milestone(puzzle, true), /你拼出了/);
+  await page.reload();
+  assert.match(await milestone(puzzle, false), /行文顺序/);
 }
 
 async function run() {
@@ -168,7 +259,7 @@ async function run() {
     for (const width of [320, 390, 1280]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 844 }, isMobile: width < 800, hasTouch: width < 800,
-        serviceWorkers: 'block', reducedMotion: 'reduce',
+        serviceWorkers: 'block', reducedMotion: width === 320 ? 'reduce' : 'no-preference',
       });
       try {
         await loadOffline(ctx);
@@ -177,7 +268,7 @@ async function run() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin);
-        for (const check of [checkCourse, checkGrading, checkCard]) {
+        for (const check of [checkCourse, checkGrading, checkCard, checkPuzzle]) {
           await check(page);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), check.name + ' overflow');
         }

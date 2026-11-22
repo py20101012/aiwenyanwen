@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { LearningMilestone } from './learning-milestone';
 import type { TrainingQuestion } from '@/lib/training-types';
 import type { TrainingAttempt } from '@/lib/training-progress';
 import './training-grading.css';
@@ -11,29 +12,31 @@ type Props = {
   attempt: TrainingAttempt;
   attemptNumber: number;
   currentId: string | null;
+  celebrate?: boolean;
   onPick: (id: string) => void;
   onConfirm: (id: string, points: number[]) => void;
   onLeave: () => void;
   onReport: () => void;
 };
 
-export function TrainingGrading({ title, questions, attempt, attemptNumber, currentId, onPick, onConfirm, onLeave, onReport }: Props) {
+export function TrainingGrading({ title, questions, attempt, attemptNumber, currentId, celebrate = false, onPick, onConfirm, onLeave, onReport }: Props) {
   const short = questions.filter(q => q.kind === 'short');
   const confirmed = short.filter(q => Object.hasOwn(attempt.rubric, q.id));
-  const current = short.find(q => q.id === currentId);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const current = short.find(q => q.id === currentId) ?? short.find(q => !Object.hasOwn(attempt.rubric, q.id));
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true });
+      document.getElementById('grading-question-heading')?.focus({ preventScroll: true });
       document.getElementById('training-grading')?.scrollIntoView({ block: 'start', behavior: 'instant' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [currentId, attemptNumber]);
+  }, [current?.id, attemptNumber]);
   const original = current ? attempt.answers[current.id] : '';
   const excerpt = original.trim().replace(/\s+/g, ' ');
   const longAnswer = excerpt.length > 30 || original.split(/\r?\n/).length > 4;
   const score = (q: TrainingQuestion) => (attempt.rubric[q.id] ?? []).reduce((n, i) => n + q.rubricPoints[i], 0);
-  const remaining = short.filter(q => q.id !== currentId && !Object.hasOwn(attempt.rubric, q.id)).length;
+  const earned = confirmed.reduce((sum, q) => sum + score(q), 0);
+  const possible = short.reduce((sum, q) => sum + q.maxScore, 0);
+  const remaining = short.filter(q => q.id !== current?.id && !Object.hasOwn(attempt.rubric, q.id)).length;
   return <section id="training-grading" className="grading-desk" aria-label="逐题核评">
     <header className="grading-header">
       <div><p>《{title}》 · 第 {attemptNumber} 次提交</p><h2>逐题核评</h2></div>
@@ -42,7 +45,7 @@ export function TrainingGrading({ title, questions, attempt, attemptNumber, curr
     </header>
     {current ? <>
       <div className="grading-body">
-        <h3 ref={heading} id="grading-question-heading" tabIndex={-1}>第 {questions.indexOf(current) + 1} 题 · {current.prompt}</h3>
+        <h3 id="grading-question-heading" tabIndex={-1}>第 {questions.indexOf(current) + 1} 题 · {current.prompt}</h3>
         <p className="grading-instruction">只勾原答已经写到的要点。</p>
         <div className="grading-comparison" key={current.id}>
           <section><h4>我的原答</h4>{longAnswer
@@ -58,8 +61,11 @@ export function TrainingGrading({ title, questions, attempt, attemptNumber, curr
           hasNext={remaining > 0} onConfirm={points => onConfirm(current.id, points)} onLeave={onLeave} />
       </div>
     </> : <div className="grading-body">
-      <h3 ref={heading} id="grading-question-heading" tabIndex={-1}>本次简答核评完成</h3>
-      <p>你逐题确认了 {short.length} 道简答，自评共 <strong>{confirmed.reduce((sum, q) => sum + score(q), 0)} / {short.reduce((sum, q) => sum + q.maxScore, 0)}</strong> 分。</p>
+      <div id="grading-question-heading" tabIndex={-1}>
+        <LearningMilestone title="本次简答核评完成" celebrate={celebrate}
+          detail={`你核对了 ${short.length} 道简答，自评 ${earned} / ${possible} 分。` +
+            (earned === possible ? '按这次自评，原答写到了全部评分点。' : '挑一个漏写的要点，用文中的词句把原答补完整。')} />
+      </div>
       <ul className="grading-results">{short.map(q => <li key={q.id}><div><b>第 {questions.indexOf(q) + 1} 题</b><span>{score(q)} / {q.maxScore} 分</span></div>
         {q.rubric.some((_, i) => !attempt.rubric[q.id]?.includes(i)) && <p>待补充 · {q.rubric.filter((_, i) => !attempt.rubric[q.id]?.includes(i)).join('、')}</p>}
         <button type="button" aria-label={'修改第 ' + (questions.indexOf(q) + 1) + ' 题核评'} onClick={() => onPick(q.id)}>修改核评</button></li>)}</ul>

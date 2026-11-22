@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { LearningMilestone } from './learning-milestone';
 import './reading-puzzle.css';
 
 export type ReadingPuzzleProps = {
@@ -41,6 +42,7 @@ type FocusTarget = { kind: 'selected' | 'available'; card: number };
 export function ReadingPuzzle({ id, title, route, order, checked, onOrder, onCheck, onReset, onLocate }: ReadingPuzzleProps) {
   const labelId = useId();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [justSolved, setJustSolved] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const availableRefs = useRef(new Map<number, HTMLButtonElement>());
   const selectedRefs = useRef(new Map<number, HTMLHeadingElement>());
@@ -61,6 +63,7 @@ export function ReadingPuzzle({ id, title, route, order, checked, onOrder, onChe
   useEffect(() => {
     setConfirmReset(false);
     setAnnouncement('');
+    setJustSolved(null);
     pendingFocus.current = null;
     focusResult.current = false;
   }, [id]);
@@ -109,11 +112,12 @@ export function ReadingPuzzle({ id, title, route, order, checked, onOrder, onChe
     setAnnouncement(`“${route[card].quote}”已退回待排卡片。可以重新选择位置。`);
   };
   const check = () => {
-    if (!complete) return;
+    if (!complete || showResult) return;
+    setJustSolved(matching === route.length ? id : null);
     focusResult.current = true;
     onCheck();
     setAnnouncement(matching === route.length
-      ? '这些结构锚点的顺序与本文一致。请结合每张卡的说明回读；排对不等于已经掌握。'
+      ? ''
       : `当前有 ${route.length - matching} 张卡的位置需要调整。下方已标出本文中的位置，请回读后再排。`);
   };
 
@@ -157,9 +161,12 @@ export function ReadingPuzzle({ id, title, route, order, checked, onOrder, onChe
       {selected.length > 0 && !confirmReset && <button type="button" ref={resetRequestRef} className="reading-puzzle-reset" onClick={() => setConfirmReset(true)}>重新拼一遍</button>}
     </div>
     {showResult && <div ref={resultRef} tabIndex={-1} className={`reading-puzzle-result${matching === route.length ? ' is-complete' : ''}`}>
-      <strong>{matching === route.length ? '顺序接上了，再看看文章怎样展开。' : '有几处还没接上，可以继续调整。'}</strong>
-      <p>当前 {matching} / {route.length} 张的位置与本文一致。上方逐卡显示原有结构讲解，点击“回原文”核对衔接。</p>
-      <p className="reading-puzzle-boundary">这里核对的是本文的展开顺序，不代表已经掌握，也不是所有文章都必须遵循的写作顺序。结构锚点不能代替完整阅读。</p>
+      {matching === route.length ? <LearningMilestone
+        title={`你拼出了《${title}》的行文顺序`}
+        detail={`${route.length} 张线索都回到了原文中的位置。试着沿着它们，把这篇文章讲一遍。`}
+        celebrate={justSolved === id}
+      /> : <><strong>{matching > 0 ? `已有 ${matching} 张放对，再接上剩下的 ${route.length - matching} 张。` : '先找出文章从哪里起笔。'}</strong>
+        <p>逐张查看上方的说明，点「回原文」看看哪两句应该相接。</p></>}
     </div>}
     {confirmReset && <div className="reading-puzzle-reset-confirm" role="group" aria-label="确认重置篇章拼图">
       <p>只清空本篇拼图的顺序与核对状态，原有题目、收藏、手记不会改变。</p>

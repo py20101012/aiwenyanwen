@@ -13,6 +13,7 @@ import { ResourceLibrary } from "@/app/resources";
 import { LearningPlay } from "@/app/learning-play";
 import { AttemptChoice } from "@/app/attempt-choice";
 import { NextLearningStep } from "@/app/next-learning-step";
+import { LearningMilestone } from "@/app/learning-milestone";
 import { CourseRoadmap, CourseRecall, ThinkingPrompt, visitLearningSection } from "@/app/course-method";
 import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
 import { emptyTraining } from "@/lib/training-progress";
@@ -23,8 +24,11 @@ const GradedTraining = dynamic(() => import('./training').then(module => module.
   loading: () => <p className="content-wrap loading-progress" role="status">正在铺开分级训练册…</p>,
 });
 
+type CourseFinish = { firstCompletion: boolean; correctedQuestions: number[] };
+
 export default function Home() {
   const [progress, replaceProgress] = useState<Progress>(() => emptyProgress(articles));
+  const [courseFinish, setCourseFinish] = useState<CourseFinish | null>(null);
   const reviewTarget = useRef<ReviewTarget | null>(null);
   const setProgress = (edit: Progress | ((current: Progress) => Progress)) => {
     const when = new Date();
@@ -40,6 +44,9 @@ export default function Home() {
   const [externalUpdate, setExternalUpdate] = useState(false);
   const lastStored = useRef<string | null>(null);
   const { view } = progress;
+  useEffect(() => {
+    if (view !== "result") setCourseFinish(null);
+  }, [view]);
   const article = articles.find((item) => item.id === progress.articleId) ?? articles[0];
   const entry = progress.entries[article.id] ?? emptyArticle();
   const selectedNote = article.notes.find((note) => note.id === entry.selectedNoteId) ?? null;
@@ -197,12 +204,13 @@ export default function Home() {
           key={article.id}
           article={article}
           answers={answers}
+          previouslyCompleted={entry.completed || Object.values(progress.termActivity ?? {}).some(term => term.completedCourses.includes(article.id))}
           onAnswer={(questionIndex, answerIndex) => updateEntry((current) => ({ ...current, completed: false, answers: { ...current.answers, [questionIndex]: answerIndex } }))}
-          onFinish={() => { updateEntry((current) => ({ ...current, completed: true })); setView("result"); }}
+          onFinish={finish => { setCourseFinish(finish); updateEntry((current) => ({ ...current, completed: true })); setView("result"); }}
           onBack={() => setView("reading")}
         />
       )}
-      {view === "result" && <Result article={article} correct={correct} entry={entry}
+      {view === "result" && <Result article={article} correct={correct} entry={entry} finish={courseFinish}
         nextArticle={suggestedCourse(progress)} onNext={chooseArticle} onStudy={() => setView("study")}
         onCorrect={index => openReviewQuestion({ source: "course", groupId: article.id, questionId: String(index) })}
         onAgain={() => setView("reading")} onLibrary={() => setView("library")} />}
@@ -435,22 +443,40 @@ function ReadingCompass({ article }: { article: Article }) {
   </details>;
 }
 
-function Practice({ article, answers, onAnswer, onFinish, onBack }: { article: Article; answers: Record<number, number>; onAnswer: (q: number, answer: number) => void; onFinish: () => void; onBack: () => void }) {
+function Practice({ article, answers, previouslyCompleted, onAnswer, onFinish, onBack }: { article: Article; answers: Record<number, number>; previouslyCompleted: boolean; onAnswer: (q: number, answer: number) => void; onFinish: (finish: CourseFinish) => void; onBack: () => void }) {
   const [drafts, setDrafts] = useState<Record<number, boolean>>({});
+  // A fully answered old backup can predate completion history. Only claim a first finish if this visit included unfinished work.
+  const canClaimFirst = useRef(!previouslyCompleted && article.questions.some((_, index) => answers[index] === undefined));
+  const [correctedQuestions, setCorrectedQuestions] = useState<number[]>([]);
   const [returnQuestion, setReturnQuestion] = useState<number | null>(null);
   const complete = Object.keys(answers).length === article.questions.length;
   const hasDraft = Object.values(drafts).some(Boolean);
   const draftIndex = article.questions.findIndex((_, index) => drafts[index]);
   const nextIndex = draftIndex >= 0 ? draftIndex : article.questions.findIndex((_, index) => answers[index] === undefined);
+  const finish = () => {
+    if (complete && !hasDraft) onFinish({ firstCompletion: canClaimFirst.current, correctedQuestions });
+  };
   const goNext = () => {
     if (nextIndex >= 0) visitLearningSection(`course-question-${nextIndex}`);
-    else if (complete && !hasDraft) onFinish();
+    else finish();
   };
   const nextAction = nextIndex < 0 ? "查看篇后收获" : `${Object.keys(answers).length || hasDraft ? "继续" : "开始"}第 ${nextIndex + 1} 题`;
   const orderedQuestions = useMemo(
     () => article.questions.map((question, index) => orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`)),
     [article],
   );
+  const confirmAnswer = (index: number, answer: number) => {
+    const previous = answers[index];
+    if (answer !== previous) {
+      const corrected = answer === orderedQuestions[index].correctIndex && previous !== undefined;
+      setCorrectedQuestions(current => {
+        if (corrected && !current.includes(index)) return [...current, index].sort((a, b) => a - b);
+        if (!corrected && current.includes(index)) return current.filter(item => item !== index);
+        return current;
+      });
+    }
+    onAnswer(index, answer);
+  };
   return <section className="practice-page content-wrap">
     <div className="reader-top"><button className="back" onClick={onBack}>← 回到阅读</button><span>小练习 · {Object.keys(answers).length}/{article.questions.length}</span></div>
     <div className="practice-heading"><p className="eyebrow">让答案带着依据</p><h1 tabIndex={-1}>用线索回答这 {article.questions.length} 道题</h1><p>先想题目在问什么，再回文找依据；选项只是草稿，主动核对后才会保存。这是练习，不是等级考试。</p></div>
@@ -470,21 +496,24 @@ function Practice({ article, answers, onAnswer, onFinish, onBack }: { article: A
           <span className="question-no">0{questionIndex + 1}</span><h2>{question.question}</h2>
           <ThinkingPrompt />
           {related.length > 0 && <details className="course-question-clues"><summary>想借一点线索？调用本篇词句提示</summary>{related.map(note => <div key={note.id}><strong>“{note.term}” · 本次侧重{note.category}</strong>{note.prompts.map((prompt, i) => <p key={prompt}>{['句中', '上下文', '全文'][i]}：{prompt}</p>)}</div>)}</details>}
-          <AttemptChoice id={`${article.id}-q${questionIndex}`} label={question.question} options={ordered.options.map((label, value) => ({ label, value }))} correctValue={ordered.correctIndex} answer={answers[questionIndex]} onConfirm={index => onAnswer(questionIndex, index)} onLocate={locate}
+          <AttemptChoice id={`${article.id}-q${questionIndex}`} label={question.question} options={ordered.options.map((label, value) => ({ label, value }))} correctValue={ordered.correctIndex} answer={answers[questionIndex]} onConfirm={index => confirmAnswer(questionIndex, index)} onLocate={locate}
             onDraftChange={dirty => setDrafts(previous => previous[questionIndex] === dirty ? previous : { ...previous, [questionIndex]: dirty })}
             explanation={<ol className="answer-points"><li><b>参考判断</b>{ordered.options[ordered.correctIndex]}</li>{evidence && <li><b>回读原句</b><blockquote>{evidence}</blockquote></li>}<li><b>推断过程</b>{question.explanation}</li></ol>}
             incorrectExplanation={<ol className="answer-points"><li><b>比较两种判断</b><p>这次选的是“{selected}”，参考判断是“{ordered.options[ordered.correctIndex]}”。</p></li>{evidence && <li><b>回读原句</b><blockquote>{evidence}</blockquote></li>}<li><b>判断理由</b><p>{question.explanation}</p></li><li><b>订正</b>重读全文，用原文中的一个词或一句话说明你改选的理由。找不到时先保留疑问，不补造理由。</li></ol>} />
+          {correctedQuestions.includes(questionIndex) && !drafts[questionIndex] && <div className="course-correction-receipt">
+            <LearningMilestone title={`第 ${questionIndex + 1} 题已订正`} detail="你重新核对了选项，这次答对了。" />
+          </div>}
           {answers[questionIndex] !== undefined && !drafts[questionIndex] && <button type="button" className="course-followup" onClick={goNext}>{nextAction} <span aria-hidden="true">→</span></button>}
         </section>;
       })}</div>
     </div>
     <p className="practice-finish-status" role="status">{hasDraft ? '还有未核对的尝试。请核对或取消草稿后，再收下本轮学习记录。' : complete ? '本轮各题均已核对，可以分类复盘。' : '可以自由回读；各题核对后，再看看哪些需要积累、哪些还要推理。'}</p>
-    <button className="primary-button finish" disabled={!complete || hasDraft} onClick={onFinish}>查看今天的收获 <span>→</span></button>
+    <button className="primary-button finish" disabled={!complete || hasDraft} onClick={finish}>查看今天的收获 <span>→</span></button>
   </section>;
 }
 
-function Result({ article, correct, entry, nextArticle, onNext, onStudy, onCorrect, onAgain, onLibrary }: {
-  article: Article; correct: number; entry: ArticleProgress; nextArticle?: Article;
+function Result({ article, correct, entry, finish, nextArticle, onNext, onStudy, onCorrect, onAgain, onLibrary }: {
+  article: Article; correct: number; entry: ArticleProgress; finish: CourseFinish | null; nextArticle?: Article;
   onNext: (article: Article) => void; onStudy: () => void; onCorrect: (index: number) => void; onAgain: () => void; onLibrary: () => void;
 }) {
   const firstWrong = article.questions.findIndex((question, index) => entry.answers[index] !== undefined && entry.answers[index] !== orderOptions(question.options, question.correctIndex, `${article.id}-q${index}`).correctIndex);
@@ -492,9 +521,15 @@ function Result({ article, correct, entry, nextArticle, onNext, onStudy, onCorre
   const reason = article.notes.filter((note) => note.category === "推理");
   const evidenceDone = article.notes.filter((note) => { const word = entry.words[note.id]; return word?.checked && word.evidence.length === note.evidenceAnswer.length && note.evidenceAnswer.every((index) => word.evidence.includes(index)); }).length;
   const transferDone = article.notes.filter((note) => entry.words[note.id]?.transfer === note.transfer.answer).length;
+  const total = article.questions.length;
+  const scoreText = correct === total ? `${total} 道题全部答对。` : `共核对 ${total} 道题，答对 ${correct} 道。`;
+  const fixed = finish?.correctedQuestions ?? [];
+  const title = finish?.firstCompletion ? `首次完成《${article.title}》`
+    : fixed.length ? `本轮订正 ${fixed.length} 题` : `《${article.title}》的篇后记录`;
+  const fixedText = fixed.length ? `这次改对了第 ${fixed.map(index => index + 1).join("、")} 题。` : "";
   return <section className="result-page content-wrap">
-    <div className="celebrate">✦</div><p className="eyebrow">《{article.title}》篇后练习已完成</p><h1 tabIndex={-1}>把这一次尝试，<br /><em>变成下一次的线索。</em></h1>
-    <div className="score"><strong>{correct}<small> / {article.questions.length}</small></strong><span>练习正确</span></div>
+    <p className="eyebrow">篇后复盘</p><h1 tabIndex={-1}>{article.title}</h1>
+    <div id="course-result-milestone"><LearningMilestone title={title} detail={fixedText + scoreText} celebrate={Boolean(finish?.firstCompletion || fixed.length)} /></div>
     {firstWrong >= 0 ? <NextLearningStep id="course-result-next" instruction={`本次还有 ${article.questions.length - correct} 题可以订正。先回第 ${firstWrong + 1} 题，对照你的选择和原文。`} action={`订正第 ${firstWrong + 1} 题`} onAction={() => onCorrect(firstWrong)} />
       : <NextLearningStep id="course-result-next" instruction={nextArticle ? "本篇练习已全部答对。换一篇短文，用同样的方法找依据。" : "所有短课的篇后练习都已完成。打开学期报告，看看哪些考点还值得练。"} action={nextArticle ? `学习《${nextArticle.title}》` : "查看学期报告"} onAction={nextArticle ? () => onNext(nextArticle) : onStudy} />}
     <p className="result-checkpoint">本篇证据核对 {evidenceDone} / {article.notes.length} · 迁移答对 {transferDone} / {article.notes.length}。</p>

@@ -228,9 +228,53 @@ for (let index = 0; index < readingMethods.length; index++) {
 }
 workshop.unmount();
 
+// A correction receipt describes the final, confirmed answers in this practice visit.
+const lesson = articles[0];
+const keyed = lesson.questions.map((q, i) => orderOptions(q.options, q.correctIndex, lesson.id + '-q' + i).correctIndex);
+const wrong = (keyed[0] + 1) % lesson.questions[0].options.length;
+let savedAnswers = { ...keyed, 0: wrong };
+let completion;
+const replay = makeHarness('app/page.tsx', 'Practice', {
+  article: lesson, answers: savedAnswers, previouslyCompleted: true, onBack: noop,
+  onAnswer(index, value) { savedAnswers = { ...savedAnswers, [index]: value }; },
+  onFinish(value) { completion = value; },
+});
+function checkConfirmed(answer, expectedCorrections) {
+  replay.find(node => node.type === AttemptChoice).props.onConfirm(answer);
+  replay.update({ answers: savedAnswers, previouslyCompleted: false });
+  replay.find(node => node.type === 'button' && node.props.className === 'primary-button finish').props.onClick();
+  assert.deepEqual(completion, { firstCompletion: false, correctedQuestions: expectedCorrections });
+}
+checkConfirmed(wrong, []);
+const restored = makeHarness('app/page.tsx', 'Practice', {
+  article: lesson, answers: savedAnswers, previouslyCompleted: false, onBack: noop, onAnswer: noop,
+  onFinish(value) { completion = value; },
+});
+restored.find(node => node.type === 'button' && node.props.className === 'primary-button finish').props.onClick();
+assert.deepEqual(completion, { firstCompletion: false, correctedQuestions: [] }, 'undated, fully answered work has no proof of a first completion');
+checkConfirmed(keyed[0], [0]);
+checkConfirmed(keyed[0], [0]);
+checkConfirmed(wrong, []);
+replay.unmount();
+
 // Checkbox edits are local. Only the explicit confirm action publishes a score.
 const { trainingData } = require('../lib/training-data.ts');
 const essay = trainingData.questions.find(question => question.kind === 'short');
+const { TrainingGrading } = require('../app/training-grading.tsx');
+const grading = (rubric, celebrate) => markup(TrainingGrading, {
+  title: '回归测试', questions: [essay], attemptNumber: 1, currentId: null, celebrate,
+  attempt: { answers: { [essay.id]: '原答' }, rubric },
+  onPick: noop, onConfirm: noop, onLeave: noop, onReport: noop,
+});
+assert.doesNotMatch(grading({}, false), /本次简答核评完成/);
+const explicitZero = grading({ [essay.id]: [] }, true);
+assert.match(explicitZero, /本次简答核评完成/);
+assert.ok(explicitZero.includes('自评 0 / ' + essay.maxScore + ' 分'));
+assert.doesNotMatch(explicitZero, /写到了全部评分点/);
+const fullReview = grading({ [essay.id]: essay.rubric.map((_, i) => i) }, false);
+assert.ok(fullReview.includes('自评 ' + essay.maxScore + ' / ' + essay.maxScore + ' 分'));
+assert.match(fullReview, /全部评分点/);
+assert.doesNotMatch(fullReview, /data-celebrate="true"/);
 const confirmedPoints = [];
 let pauses = 0;
 const checklistProps = {
