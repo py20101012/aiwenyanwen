@@ -65,6 +65,40 @@ for (const [index, group] of groups.entries()) {
   for (const question of questionsOf(group)) assert.equal(all.groups[group.id].attempts[0].answers[question.id], all.groups[group.id].drafts[question.id]);
 }
 assert.deepEqual(cleanTraining(all), all);
+// Transfer is a separate, revisioned exercise attached to an existing group.
+// Corrupt or obsolete transfer data must never invalidate the original exams.
+{
+  const { trainingTransfers } = require('../lib/training-transfer.ts');
+  const { saveTrainingTransfer } = training;
+  assert.deepEqual(Object.keys(trainingTransfers).sort(), groups.map(g => g.id).sort());
+  for (const group of groups) {
+    const item = trainingTransfers[group.id];
+    assert.ok(group.questionIds.includes(item.anchorId), group.id + ' must reference a question in its own material');
+    assert.ok(item.passage.trim() && item.prompt.trim() && item.evidence.trim() && item.explanation.trim() && item.comparison.trim());
+    assert.ok(item.passage.includes(item.evidence), group.id + ' must quote evidence present in the new passage');
+    assert.equal(new Set(item.options).size, item.options.length);
+    assert.ok(item.options.length >= 2 && item.options.every(o => o.trim()));
+    const anchor = byId.get(item.anchorId);
+    assert.notEqual(item.passage.trim(), anchor.text.trim(), group.id + ' needs a changed context');
+  }
+  const card = trainingData.cards[0];
+  const groupId = card.id;
+  const before = { groups: { [groupId]: all.groups[groupId] } };
+  const wrong = saveTrainingTransfer(before, groupId, 1);
+  assert.equal(wrong.groups[groupId].transfer.answer, 1);
+  assert.equal(before.groups[groupId].transfer, undefined);
+  const correct = saveTrainingTransfer(wrong, groupId, 0);
+  assert.equal(correct.groups[groupId].transfer.answer, 0);
+  assert.deepEqual(correct.groups[groupId].attempts, before.groups[groupId].attempts);
+  assert.deepEqual(getTrainingReview(wrong), getTrainingReview(before));
+  const envelope = progress.serializeProgress({ ...progress.emptyProgress(articles), training: correct }, articles);
+  assert.deepEqual(progress.restoreProgressWithReport(envelope, articles).progress.training, correct);
+  for (const invalid of [{ answer: -1 }, { answer: 999 }, { answer: '1' }, { revision: 'stale-revision' }]) {
+    const corrupted = structuredClone(correct);
+    Object.assign(corrupted.groups[groupId].transfer, invalid);
+    assert.deepEqual(cleanTraining(corrupted), before, 'invalid transfer fields should drop only the transfer');
+  }
+}
 assert.equal(getTrainingReview(all).length, trainingData.questions.filter(question => question.kind === 'short').length, 'short answers need explicit assessment, even if text matches a model answer');
 let cardsWithoutSummary = emptyTraining();
 for (const [index, card] of trainingData.cards.entries()) {

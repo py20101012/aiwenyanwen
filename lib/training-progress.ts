@@ -1,4 +1,5 @@
 import { trainingData } from './training-data';
+import { trainingTransfers, trainingTransferRevisions } from './training-transfer';
 import type { TrainingCard, TrainingQuestion, TrainingUnit } from './training-types';
 
 export const TRAINING_TEXT_LIMIT = 2000;
@@ -24,6 +25,7 @@ export type TrainingRun = {
   hints: Record<string, number>;
   attempts: TrainingAttempt[];
   editing: boolean;
+  transfer?: { revision: string; answer: number };
 };
 export type TrainingProgress = { groups: Record<string, TrainingRun> };
 export type TrainingReviewItem = {
@@ -154,6 +156,10 @@ export function restoreTraining(value: unknown): { progress: TrainingProgress; r
       attempts.push(attempt);
     }
     const latest = attempts.at(-1);
+    const transfer = own(saved, 'transfer') ? record(saved.transfer) : {};
+    const exercise = trainingTransfers[id];
+    const canRestoreTransfer = latest && exercise && own(transfer, 'revision') && transfer.revision === trainingTransferRevisions[id]
+      && own(transfer, 'answer') && typeof transfer.answer === 'number' && Number.isInteger(transfer.answer) && transfer.answer >= 0 && transfer.answer < exercise.options.length;
     const editing = !latest || !own(saved, 'editing') || saved.editing !== false;
     if (!editing && latest) {
       progress.groups[id] = { revision: group.revision, drafts: { ...latest.answers }, summary: latest.summary, hints: { ...latest.hints }, attempts, editing: false };
@@ -166,6 +172,7 @@ export function restoreTraining(value: unknown): { progress: TrainingProgress; r
         hints: hints ?? {}, attempts, editing: true,
       };
     }
+    if (canRestoreTransfer) progress.groups[id].transfer = { revision: trainingTransferRevisions[id], answer: transfer.answer as number };
   }
   return { progress, resetGroupIds, removedGroupIds };
 }
@@ -251,6 +258,15 @@ export function scoreTrainingRubric(current: TrainingProgress, groupId: string, 
   const rubric = { ...attempt.rubric, [questionId]: [...checkedIndices].sort((a, b) => a - b) };
   return withRun(current, group, { ...run, attempts: run.attempts.map((item, index) => index === target ? { ...item, rubric } : item) });
 }
+export function saveTrainingTransfer(current: TrainingProgress, groupId: string, answer: number): TrainingProgress {
+  const group = groups.get(groupId);
+  const exercise = trainingTransfers[groupId];
+  if (!group || !exercise || !Number.isInteger(answer) || answer < 0 || answer >= exercise.options.length) return current;
+  const run = getRun(current, group);
+  if (!run.attempts.length || run.transfer?.answer === answer) return current;
+  return withRun(current, group, { ...run, transfer: { revision: trainingTransferRevisions[groupId], answer } });
+}
+
 export function setTrainingMistake(current: TrainingProgress, groupId: string, questionId: string, tag: TrainingMistakeTag | ''): TrainingProgress {
   const group = groups.get(groupId);
   if (!group || typeof tag !== 'string' || tag !== '' && !own(trainingMistakeTags, tag)) return current;

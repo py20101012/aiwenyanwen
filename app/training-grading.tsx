@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { LearningMilestone } from './learning-milestone';
 import type { TrainingQuestion } from '@/lib/training-types';
 import type { TrainingAttempt } from '@/lib/training-progress';
@@ -17,9 +17,10 @@ type Props = {
   onConfirm: (id: string, points: number[]) => void;
   onLeave: () => void;
   onReport: () => void;
+  transfer: ReactNode;
 };
 
-export function TrainingGrading({ title, questions, attempt, attemptNumber, currentId, celebrate = false, onPick, onConfirm, onLeave, onReport }: Props) {
+export function TrainingGrading({ title, questions, attempt, attemptNumber, currentId, celebrate = false, transfer, onPick, onConfirm, onLeave, onReport }: Props) {
   const short = questions.filter(q => q.kind === 'short');
   const confirmed = short.filter(q => Object.hasOwn(attempt.rubric, q.id));
   const current = short.find(q => q.id === currentId) ?? short.find(q => !Object.hasOwn(attempt.rubric, q.id));
@@ -69,6 +70,7 @@ export function TrainingGrading({ title, questions, attempt, attemptNumber, curr
       <ul className="grading-results">{short.map(q => <li key={q.id}><div><b>第 {questions.indexOf(q) + 1} 题</b><span>{score(q)} / {q.maxScore} 分</span></div>
         {q.rubric.some((_, i) => !attempt.rubric[q.id]?.includes(i)) && <p>待补充 · {q.rubric.filter((_, i) => !attempt.rubric[q.id]?.includes(i)).join('、')}</p>}
         <button type="button" aria-label={'修改第 ' + (questions.indexOf(q) + 1) + ' 题核评'} onClick={() => onPick(q.id)}>修改核评</button></li>)}</ul>
+      {transfer}
       <div className="grading-actions"><button type="button" className="training-primary" onClick={onReport}>查看学期报告</button><button type="button" className="training-secondary" onClick={onLeave}>回到本组训练</button></div>
     </div>}
   </section>;

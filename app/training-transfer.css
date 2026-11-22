@@ -1,0 +1,15 @@
+.training-transfer { min-width: 0; margin: .9rem 0; border: 1px solid #afbfaa; border-radius: .55rem; background: #fbfcf5; color: #294736; overflow-wrap: anywhere; }
+.training-transfer > summary { padding: .8rem 1rem; cursor: pointer; font-weight: 650; list-style-position: inside; }
+.training-transfer > summary small { margin-inline-start: .5rem; color: #526950; font-weight: 400; }
+.training-transfer-content { padding: 0 1rem 1rem; }
+.training-transfer-source { color: #586955; margin: .25rem 0; font-size: .8rem; }
+.training-transfer-content > blockquote, .training-transfer .transfer-evidence blockquote { margin: .7rem 0; border-left: 2px solid #849f7e; padding: .4rem .85rem; font: 1.1rem/1.85 var(--serif); white-space: pre-line; }
+.training-transfer .training-options legend { font-weight: 650; padding: 0; }
+.training-transfer .training-options { margin: 1rem 0; }
+.training-transfer .transfer-comparison { border-top: 1px solid #cccdb9; margin-top: 1rem; padding-top: .65rem; }
+.training-transfer .transfer-comparison h3, .training-transfer .transfer-comparison h4 { margin: .4rem 0; }
+.training-transfer .transfer-comparison p { line-height: 1.75; }
+.training-transfer .transfer-evidence { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .8rem; }
+.training-transfer .transfer-evidence h4 { color: #4c644e; font-size: .85rem; }
+.training-transfer .transfer-evidence blockquote { font-size: .98rem; margin-top: .2rem; }
+@media (max-width: 640px) { .training-transfer .transfer-evidence { grid-template-columns: 1fr; gap: .25rem; } }

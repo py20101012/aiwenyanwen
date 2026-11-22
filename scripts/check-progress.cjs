@@ -90,6 +90,21 @@ if (hasPublishedSnapshot) {
 
 const revised = structuredClone(articles);
 revised[0].questions[0].options.reverse();
+// A result-page word exercise may be confirmed before its optional reading evidence task.
+{
+  const afterLesson = structuredClone(progress);
+  afterLesson.entries[first.id].words[note.id] = { ...emptyWord(), transfer: note.transfer.answer, transferFromResult: true };
+  const snapshot = serializeProgress(afterLesson, articles);
+  assert.deepEqual(restoreProgress(snapshot, articles), afterLesson);
+  const changedWord = restoreProgress(snapshot, revised).entries[first.id].words[note.id];
+  assert.equal(changedWord.transfer, null, 'old answers cannot be attached to edited material');
+  assert.equal(changedWord.transferFromResult, undefined);
+  const malformed = JSON.parse(snapshot);
+  malformed.data.entries[first.id].words[note.id].transfer = 1234;
+  const invalid = restoreProgress(JSON.stringify(malformed), articles).entries[first.id].words[note.id];
+  assert.equal(invalid.transfer, null);
+  assert.equal(invalid.transferFromResult, undefined);
+}
 assert.notEqual(articleRevision(revised[0]), articleRevision(first));
 assert.equal(articleRevision(revised[1]), articleRevision(second));
 const migrated = restoreProgressWithReport(backup, revised);

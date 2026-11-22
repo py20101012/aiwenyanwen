@@ -6,6 +6,7 @@ import { articles, type Article, type WordNote } from "@/lib/content";
 import { orderOptions } from "@/lib/option-order";
 import { levels } from "@/lib/curriculum";
 import { Study } from "@/app/study";
+import { SiteNavigation } from "@/app/site-navigation";
 import { courseClues, type ReviewTarget } from "@/lib/mistake-notebook";
 import { recordTermActivity } from "@/lib/term-activity";
 import { MethodLab } from "@/app/method-lab";
@@ -13,6 +14,7 @@ import { ResourceLibrary } from "@/app/resources";
 import { LearningPlay } from "@/app/learning-play";
 import { AttemptChoice } from "@/app/attempt-choice";
 import { NextLearningStep } from "@/app/next-learning-step";
+import { CourseTransfer, WordTransferExercise } from "@/app/course-transfer";
 import { LearningMilestone } from "@/app/learning-milestone";
 import { CourseRoadmap, CourseRecall, ThinkingPrompt, visitLearningSection } from "@/app/course-method";
 import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
@@ -158,11 +160,14 @@ export default function Home() {
 
   return (
     <main>
-      <header className="site-header">
+      <header className="site-header has-column-menu">
         <button className="brand" onClick={() => setView("library")} aria-label="回到文章列表">
           <span className="brand-mark">文</span><span>文言小径</span>
         </button>
-        <nav className="main-nav" aria-label="主导航"><button aria-current={view === "library" ? "page" : undefined} onClick={() => setView("library")}>学习书房</button><button aria-current={view === "training" ? "page" : undefined} onClick={() => setView("training")}>五级训练</button><button aria-current={view === "texts" ? "page" : undefined} onClick={() => openResources("texts")}>名篇阅读</button><button aria-current={view === "exams" ? "page" : undefined} onClick={() => openResources("exams")}>真题研读</button><button aria-current={view === "play" ? "page" : undefined} onClick={() => setView("play")}>互动练习</button><button aria-current={view === "study" ? "page" : undefined} onClick={() => setView("study")}>我的学习</button></nav>
+        <SiteNavigation view={view} onNavigate={target => {
+          if (target === "texts" || target === "exams") openResources(target);
+          else setView(target);
+        }} />
         {emailAuthConfigured && <EmailAccount />}
       </header>
 
@@ -173,7 +178,7 @@ export default function Home() {
       {recoveryMessage && <div className="recovery-notice content-wrap" role="status"><p>{recoveryMessage}</p>{unreadableBackup === null && <button onClick={() => setRecoveryMessage("")}>知道了</button>}</div>}
       {unreadableBackup !== null && <section className="recovery-notice content-wrap"><h2>先保留旧记录</h2><p>原始数据未被覆盖。请复制下面的内容另存，或去“我的学习”导入可用备份。只有你确认后，才会用当前进度开始保存。</p><details><summary>展开原始记录以便另存</summary><textarea aria-label="无法恢复的原始学习记录" readOnly value={unreadableBackup} rows={5} onFocus={(event) => event.target.select()} /></details><button onClick={() => { setUnreadableBackup(null); setRecoveryMessage("已按你的确认启用当前学习记录保存。"); }}>已另存旧记录，启用当前记录</button></section>}
       {upgradeBackup !== null && view === "study" && <details className="recovery-notice content-wrap"><summary>保留的升级前备份 · 可复制另存</summary><p>课程变更前的原始记录另存于此浏览器，不会随本次学习改写。它不是跨设备云备份；清理浏览器或“清除全部记录”会一并移除。</p><textarea aria-label="升级前学习备份" readOnly value={upgradeBackup} rows={4} onFocus={(event) => event.target.select()} /></details>}
-      {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
+      {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onTraining={() => setView("training")} />}
       {view === "training" && <GradedTraining initialTarget={reviewTarget.current?.source === "training" ? reviewTarget.current : undefined} progress={progress.training ?? emptyTraining()} onChange={change => setProgress(current => ({ ...current, training: change(current.training ?? emptyTraining()) }))} onBackup={() => setView('study')} />}
       {view === "play" && <LearningPlay progress={progress.resources} onOpen={openResources} onChange={change => setProgress(current => ({ ...current, resources: change(current.resources) }))} />}
       {view === "study" && <Study onReviewQuestion={openReviewQuestion} articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
@@ -190,7 +195,7 @@ export default function Home() {
           evidenceSelected={word.evidence}
           evidenceChecked={word.checked}
           transferAnswer={word.transfer}
-          onToggleEvidence={(index) => updateWord((current) => ({ ...current, checked: false, transfer: null, evidence: current.evidence.includes(index) ? current.evidence.filter((item) => item !== index) : [...current.evidence, index] }))}
+          onToggleEvidence={(index) => updateWord((current) => ({ ...current, checked: false, transfer: current.transferFromResult ? current.transfer : null, evidence: current.evidence.includes(index) ? current.evidence.filter((item) => item !== index) : [...current.evidence, index] }))}
           onCheckEvidence={() => updateWord((current) => ({ ...current, checked: true }))}
           onTransferAnswer={(transfer) => updateWord((current) => ({ ...current, transfer }))}
           trail={entry}
@@ -210,7 +215,8 @@ export default function Home() {
           onBack={() => setView("reading")}
         />
       )}
-      {view === "result" && <Result article={article} correct={correct} entry={entry} finish={courseFinish}
+      {view === "result" && <Result key={article.id} article={article} correct={correct} entry={entry} finish={courseFinish}
+        onTransfer={(id, answer) => updateEntry(current => ({ ...current, words: { ...current.words, [id]: { ...(current.words[id] ?? emptyWord()), transfer: answer, transferFromResult: true } } }))}
         nextArticle={suggestedCourse(progress)} onNext={chooseArticle} onStudy={() => setView("study")}
         onCorrect={index => openReviewQuestion({ source: "course", groupId: article.id, questionId: String(index) })}
         onAgain={() => setView("reading")} onLibrary={() => setView("library")} />}
@@ -238,7 +244,7 @@ function suggestedCourse(progress: Progress) {
     ?? articles.find(item => !progress.entries[item.id]?.completed);
 }
 
-function Library({ onSelect, progress, onWarmup, onFavorite, onResource, onPlay, onTraining }: { onSelect: (article: Article, stage?: "reading" | "practice") => void; progress: Progress; onWarmup: (warmup: Progress["warmup"]) => void; onFavorite: (id: string) => void; onResource: (mode: "texts" | "exams") => void; onPlay: () => void; onTraining: () => void }) {
+function Library({ onSelect, progress, onWarmup, onFavorite, onTraining }: { onSelect: (article: Article, stage?: "reading" | "practice") => void; progress: Progress; onWarmup: (warmup: Progress["warmup"]) => void; onFavorite: (id: string) => void; onTraining: () => void }) {
   const [level, setLevel] = useState("all");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -265,11 +271,7 @@ function Library({ onSelect, progress, onWarmup, onFavorite, onResource, onPlay,
       <div className="scholar-hero-art"><img src="/scholar-landscape-v2.webp" alt="青绿群山与溪流之间，松下书亭中展开一卷书" width={1536} height={1024} fetchPriority="high" /><span aria-hidden="true">山水有路<br />文字有光</span></div>
     </section>
     <section className="content-wrap library">
-      <div className="scholar-home-path" aria-label="学习的四个动作">{[['01', '读见整篇', '先知道文章在说什么'], ['02', '调动积累', '想起常见词义与方法'], ['03', '循文找据', '用上下文检验判断'], ['04', '换境知新', '把方法带到新语境']].map(([number, title, detail]) => <div className="scholar-path-step" key={number}><span>{number}</span><div><strong>{title}</strong><small>{detail}</small></div></div>)}</div>
-      <p className="scholar-section-label">选一扇门，开始今天的阅读 <span>阅读 · 推理 · 积累</span></p>
-      <button className="training-home-door" onClick={onTraining}><span className="training-home-seal" aria-hidden="true">习</span><span><small>循文进阶 / 新增五级训练册</small><strong>从读准一句，到跨篇互证。</strong><span>40 张知识卡 · 30 个阅读单元 · 260 道自编练习</span><em>先读、先想，整组提交后再对照原文与评分点。</em></span><span className="training-home-link">翻开训练册 ↗</span></button>
-      <div className="resource-doors"><button className="resource-door" onClick={() => onResource("texts")}><span className="door-no">阅</span><div className="door-copy"><p>THE CLASSICS / 名篇讲读</p><h3>不只读原文，一起想明白。</h3><p>84 篇逐篇导学 · 猜读、找证据、换境迁移</p></div><span className="door-link">进入讲读 ↗</span></button><button className="resource-door" onClick={() => onResource("exams")}><span className="door-no">证</span><div className="door-copy"><p>READ & REASON / 真题研读</p><h3>把判断的每一步，说清楚。</h3><p>34 则选文 · 51 道自编题的证据链与迁移讲练</p></div><span className="door-link">循文找证 ↗</span></button></div>
-      <button className="play-door" onClick={onPlay}><span className="play-door-seal" aria-hidden="true">拾</span><span><small>新开一席 · 互动练习</small><strong>拾起一个知识，换个语境试试。</strong><span>回忆翻卡 → 核对积累 → 换境迁移；不计时，可以慢慢想。</span></span><span aria-hidden="true">↗</span></button>
+      <button type="button" className="library-training-entry" onClick={onTraining}><span><strong>五级训练册</strong><small>选一个阅读单元，完成作答后逐题核评。</small></span><span aria-hidden="true">→</span></button>
       <div className="bookmark-summary"><span>我的墨印</span><strong>{Object.values(progress.entries).filter((entry) => entry.completed).length} / {articles.length}</strong><p>完成篇后练习，留下这一程的足迹。</p></div>
       <div className="section-heading"><div><p className="eyebrow">入门短课 · 四境之旅 · 全部开放</p><h2>一条小径，四季生长。</h2></div><span>按兴趣选，也可以循序学</span></div>
       <div className="level-path">{levels.map((item) => {
@@ -402,7 +404,7 @@ function Reading({ article, selectedNote, hintLevel, revealed, onSelect, onRevea
             <div className="answer"><p>释义核对</p><strong>{selectedNote.finalMeaning}</strong><small>检验刚才的猜想：哪些来自已有积累，哪些由本篇语境支持？</small></div>
             <NextLearningStep instruction="已经核对了这个词。把你的理解用到本篇练习里。" action="做篇后练习" onAction={onPractice} />
           </>}
-          {evidenceChecked && evidencePass && <div className="transfer-box"><p className="mission-label">举一反三 · 换境迁移</p><blockquote>{selectedNote.transfer.text}</blockquote><small className="transfer-source">{selectedNote.transfer.source ?? "自拟练习语境，非古籍引文"}</small><h3>{selectedNote.transfer.question}</h3><AttemptChoice key={`${article.id}-${selectedNote.id}`} id={`${article.id}-${selectedNote.id}-transfer`} label={selectedNote.transfer.question} options={orderOptions(selectedNote.transfer.options, selectedNote.transfer.answer, `${article.id}-${selectedNote.id}-transfer`).options.map(label => ({ label, value: selectedNote.transfer.options.indexOf(label) }))} correctValue={selectedNote.transfer.answer} answer={transferAnswer} onConfirm={onTransferAnswer} explanation={<p>{selectedNote.transfer.reason}</p>} /></div>}
+          {evidenceChecked && evidencePass && <div className="transfer-box"><p className="mission-label">举一反三 · 换境迁移</p><WordTransferExercise key={selectedNote.id} article={article} note={selectedNote} answer={transferAnswer} onConfirm={onTransferAnswer} /></div>}
         </> : <div className="hint-empty idle"><span>◌</span><h3>点击文中的金色字词</h3><p>我们会从句子、上下文和全文，陪你一起找到意思。</p></div>}
       </aside>
     </div>
@@ -512,7 +514,8 @@ function Practice({ article, answers, previouslyCompleted, onAnswer, onFinish, o
   </section>;
 }
 
-function Result({ article, correct, entry, finish, nextArticle, onNext, onStudy, onCorrect, onAgain, onLibrary }: {
+function Result({ article, correct, entry, finish, nextArticle, onNext, onStudy, onCorrect, onAgain, onLibrary, onTransfer }: {
+  onTransfer: (id: string, answer: number) => void;
   article: Article; correct: number; entry: ArticleProgress; finish: CourseFinish | null; nextArticle?: Article;
   onNext: (article: Article) => void; onStudy: () => void; onCorrect: (index: number) => void; onAgain: () => void; onLibrary: () => void;
 }) {
@@ -532,10 +535,11 @@ function Result({ article, correct, entry, finish, nextArticle, onNext, onStudy,
     <div id="course-result-milestone"><LearningMilestone title={title} detail={fixedText + scoreText} celebrate={Boolean(finish?.firstCompletion || fixed.length)} /></div>
     {firstWrong >= 0 ? <NextLearningStep id="course-result-next" instruction={`本次还有 ${article.questions.length - correct} 题可以订正。先回第 ${firstWrong + 1} 题，对照你的选择和原文。`} action={`订正第 ${firstWrong + 1} 题`} onAction={() => onCorrect(firstWrong)} />
       : <NextLearningStep id="course-result-next" instruction={nextArticle ? "本篇练习已全部答对。换一篇短文，用同样的方法找依据。" : "所有短课的篇后练习都已完成。打开学期报告，看看哪些考点还值得练。"} action={nextArticle ? `学习《${nextArticle.title}》` : "查看学期报告"} onAction={nextArticle ? () => onNext(nextArticle) : onStudy} />}
+    <CourseTransfer article={article} entry={entry} onConfirm={onTransfer} />
     <p className="result-checkpoint">本篇证据核对 {evidenceDone} / {article.notes.length} · 迁移答对 {transferDone} / {article.notes.length}。</p>
     <div className="learning-grid">
       <section className="learning-card"><span className="icon memory-icon">积</span><p>今天需要积累的</p><h2>这些词值得记住</h2>{memory.map((note) => <div className="word-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span></div>)}</section>
-      <section className="learning-card"><span className="icon reason-icon">悟</span><p>本篇的语境理解与推理</p><h2>这些词要放进语境</h2>{reason.map((note) => <div className="word-row wrap-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span><small className="other-context">换一个语境：{note.transfer.text}（{note.transfer.source ?? "自拟练习"}）</small></div>)}<small>包含定位、关系核对与推断；并非每句都需要寻找隐藏含义。</small></section>
+      <section className="learning-card"><span className="icon reason-icon">悟</span><p>本篇的语境理解与推理</p><h2>这些词要放进语境</h2>{reason.map((note) => <div className="word-row wrap-row" key={note.id}><b>{note.term}</b><span>{note.finalMeaning}</span></div>)}<small>包含定位、关系核对与推断；并非每句都需要寻找隐藏含义。</small></section>
     </div>
     <div className="result-actions"><button className="outline-button" onClick={onAgain}>再读一遍</button><button className="course-secondary-action" onClick={onLibrary}>回书房选篇</button></div>
   </section>;

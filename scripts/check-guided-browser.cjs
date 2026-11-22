@@ -37,6 +37,54 @@ async function loadOffline(context) {
 }
 
 const nav = page => page.getByRole('navigation', { name: '主导航' });
+const menu = page => nav(page).getByRole('button', { name: '栏目菜单', exact: true });
+async function goTo(page, destination) {
+  const trigger = menu(page);
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+  await nav(page).getByRole('button', { name: destination, exact: true }).click();
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false', 'selecting a destination closes the menu');
+}
+async function checkMenu(page) {
+  const trigger = menu(page);
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(await nav(page).getByRole('button').count(), 1, 'collapsed destinations must not be exposed as active controls');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const destinations = {
+    '学习书房': 'library', '五级训练': 'training', '名篇阅读': 'texts',
+    '真题研读': 'exams', '互动练习': 'play', '我的学习': 'study',
+  };
+  const panel = await trigger.getAttribute('aria-controls');
+  assert.ok(panel && await page.evaluate(id => !!document.getElementById(id), panel));
+  for (const destination of Object.keys(destinations)) {
+    assert.equal(await nav(page).getByRole('button', { name: destination, exact: true }).isVisible(), true);
+  }
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(id => document.getElementById(id).contains(document.activeElement), panel));
+  await page.keyboard.press('Escape');
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  assert.ok(await trigger.evaluate(node => document.activeElement === node));
+  await page.keyboard.press('Space');
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+  await page.locator('.site-footer').click({ position: { x: 8, y: 8 } });
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false', 'outside pointer action dismisses the menu');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.ok(await nav(page).getByRole('button', { name: '五级训练', exact: true }).evaluate(node => document.activeElement === node));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.data.view === 'training', STORAGE_KEY);
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.evaluate(() => !!document.activeElement.closest('[hidden]')), false);
+  for (const destination of ['五级训练', '名篇阅读', '真题研读', '互动练习', '我的学习', '学习书房']) {
+    await goTo(page, destination);
+    await page.waitForFunction(([key, view]) => JSON.parse(localStorage.getItem(key))?.data.view === view, [STORAGE_KEY, destinations[destination]]);
+    await trigger.click();
+    assert.equal(await nav(page).getByRole('button', { name: destination, exact: true }).getAttribute('aria-current'), 'page');
+    await trigger.click();
+  }
+}
 const focused = (page, id) => page.waitForFunction(expected => document.activeElement?.id === expected, id);
 const progress = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).data, STORAGE_KEY);
 const rubric = async page => (await progress(page)).training.groups.V01.attempts.at(-1).rubric;
@@ -57,6 +105,82 @@ async function milestone(scope, fresh) {
     assert.equal(style.name, 'none', 'no stamp animation on replay or when reduced motion is enabled');
   }
   return (await card.innerText()).replace(/\s+/g, ' ').trim();
+}
+
+async function checkCourseTransfer(page, lesson) {
+  const { transferClues } = require('../lib/transfer-clues.ts');
+  const before = (await progress(page)).entries[lesson.id];
+  const open = () => page.getByRole('button', { name: /^举一反三/ }).click();
+  await open();
+  const exercise = page.getByRole('region', { name: '短课举一反三' });
+  const choice = exercise.locator('.attempt-choice');
+  const prompt = await choice.locator('legend').textContent();
+  const note = lesson.notes.find(n => n.transfer.question === prompt);
+  assert.ok(note, 'result-page transfer uses a real exercise belonging to this lesson');
+  assert.ok((await exercise.innerText()).includes(note.transfer.text));
+  assert.equal(await choice.locator('.attempt-explanation').count(), 0);
+  const explanation = transferClues[note.transfer.text] ?? note.transfer.reason;
+  assert.equal((await exercise.innerText()).includes(explanation), false);
+  const wrong = (note.transfer.answer + 1) % note.transfer.options.length;
+  const pick = index => choice.getByText(note.transfer.options[index], { exact: true }).click();
+  const check = () => choice.getByRole('button', { name: '想好了，核对判断' }).click();
+  await pick(wrong);
+  assert.equal(await choice.locator('.attempt-explanation').count(), 0, 'drafts do not reveal a comparison');
+  await check();
+  const compared = await choice.locator('.transfer-comparison').innerText();
+  assert.ok(compared.includes(explanation) && compared.includes(note.finalMeaning));
+  assert.match(compared, /对照原句/);
+  assert.match(compared, /再看新句/);
+  const marked = (await progress(page)).entries[lesson.id];
+  assert.equal(marked.words[note.id].transfer, wrong);
+  assert.deepEqual(marked.answers, before.answers);
+  assert.equal(marked.completed, before.completed);
+  await choice.getByRole('button', { name: /收起解释，再试一次/ }).click();
+  await pick(note.transfer.answer);
+  assert.equal((await progress(page)).entries[lesson.id].words[note.id].transfer, wrong);
+  await check();
+  assert.equal((await progress(page)).entries[lesson.id].words[note.id].transfer, note.transfer.answer);
+  await exercise.getByRole('button', { name: '返回学习结果' }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-controls') === 'course-transfer-panel');
+  await page.reload();
+  await page.locator('#course-result-next').waitFor();
+  const restored = (await progress(page)).entries[lesson.id];
+  assert.equal(restored.words[note.id].transfer, note.transfer.answer);
+  assert.deepEqual(restored.answers, before.answers);
+  await open();
+  await exercise.getByRole('combobox', { name: '选一个词句' }).selectOption(note.id);
+  await exercise.locator('.transfer-comparison').waitFor();
+  assert.ok((await choice.locator('.attempt-feedback').innerText()).includes(explanation));
+  await exercise.getByRole('button', { name: '返回学习结果' }).click();
+}
+
+async function checkTrainingTransfer(page, groupId, host) {
+  const { trainingTransfers } = require('../lib/training-transfer.ts');
+  const task = trainingTransfers[groupId];
+  const disclosure = host.locator('details.training-transfer');
+  await disclosure.locator('summary').click();
+  const comparison = disclosure.locator('.transfer-comparison');
+  const before = (await progress(page)).training.groups[groupId];
+  assert.equal(await comparison.count(), 0, 'students should try the new passage first');
+  assert.ok((await disclosure.innerText()).includes(task.passage));
+  const mark = async index => {
+    await disclosure.getByText(task.options[index], { exact: true }).click();
+    assert.equal(await comparison.count(), 0, 'a selected option is only a draft');
+    await disclosure.getByRole('button', { name: '核对迁移判断' }).click();
+    await comparison.waitFor();
+    const explanation = await comparison.innerText();
+    assert.ok(explanation.includes(task.evidence), groupId + ' should quote the new material');
+    assert.ok(explanation.includes(task.comparison), groupId + ' should relate the two contexts');
+    const after = (await progress(page)).training.groups[groupId];
+    assert.equal(after.transfer.answer, index);
+    assert.deepEqual(after.attempts, before.attempts, 'transfer must not change any original score, rubric or answer');
+  };
+  await mark(1);
+  await disclosure.getByRole('button', { name: '再试一次' }).click();
+  assert.equal((await progress(page)).training.groups[groupId].transfer.answer, 1);
+  await mark(0);
+  await disclosure.locator('summary').click();
+  assert.equal(await comparison.isVisible(), false);
 }
 
 async function checkCourse(page) {
@@ -109,13 +233,14 @@ async function checkCourse(page) {
   assert.match(correction, /本轮订正\s*1\s*题/);
   assert.match(correction, /第\s*1\s*题/);
   assert.ok(correction.includes(lesson.questions.length + ' 道题全部答对'));
+  await checkCourseTransfer(page, lesson);
   await page.locator('#course-result-next').getByRole('button', { name: /学习《/ }).click();
   await page.locator('#course-after-reading').waitFor();
   assert.notEqual((await progress(page)).articleId, lesson.id);
 }
 
 async function checkGrading(page) {
-  await nav(page).getByRole('button', { name: '五级训练' }).click();
+  await goTo(page, '五级训练');
   await page.getByRole('button', { name: /开始本级训练.*借灯与还衣/ }).click();
   await page.locator('.training-reading-next button').click();
   await focused(page, 'training-summary-input');
@@ -173,6 +298,7 @@ async function checkGrading(page) {
   assert.match(complete, /简答核评完成/);
   assert.match(complete, /自评.{0,10}2\s*\/\s*9\s*分/);
   assert.doesNotMatch(complete, /全部答对|覆盖了全部|全部掌握|满分/);
+  await checkTrainingTransfer(page, 'V01', panel);
   await page.getByRole('button', { name: /修改第 4 题核评/ }).click();
   await heading.waitFor();
   assert.match(await heading.innerText(), /第\s*4\s*题/);
@@ -183,6 +309,9 @@ async function checkGrading(page) {
   await page.locator('.training-book').filter({ hasText: 'V01 /' }).click();
   await page.getByRole('button', { name: /查看核评结果/ }).first().click();
   assert.match(await milestone(panel, false), /2\s*\/\s*9/);
+  await panel.locator('.training-transfer summary').click();
+  await panel.locator('.transfer-comparison').waitFor();
+  assert.equal((await progress(page)).training.groups.V01.transfer.answer, 0);
 }
 
 async function checkCard(page) {
@@ -212,10 +341,14 @@ async function checkCard(page) {
   assert.match(result, /答对\s*1\s*题/);
   assert.doesNotMatch(result, /全部答对|满分|全部掌握/);
   assert.doesNotMatch(result, /上次答错/);
+  await checkTrainingTransfer(page, 'K001', page.locator('#training-submit'));
   await page.reload();
   await page.getByRole('navigation', { name: '五级训练栏目' }).getByRole('button', { name: '积累与运用' }).click();
   await page.locator('.training-book').filter({ hasText: 'K001 /' }).click();
   await milestone(page.locator('#training-submit'), false);
+  await page.locator('#training-submit .training-transfer summary').click();
+  await page.locator('#training-submit .transfer-comparison').waitFor();
+  assert.equal((await progress(page)).training.groups.K001.transfer.answer, 0);
   await page.getByRole('button', { name: /另起一次复练/ }).click();
   assert.equal(await page.locator('#training-submit .learning-milestone').count(), 0);
   const questions = page.locator('.training-question');
@@ -231,7 +364,7 @@ async function checkCard(page) {
 
 async function checkPuzzle(page) {
   const { readingLessons } = require('../lib/teaching.ts');
-  await nav(page).getByRole('button', { name: '名篇阅读' }).click();
+  await goTo(page, '名篇阅读');
   await page.locator('.resource-card').first().click();
   const id = (await progress(page)).resources.selectedTextId;
   const route = readingLessons[id].route;
@@ -268,12 +401,12 @@ async function run() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin);
-        for (const check of [checkCourse, checkGrading, checkCard, checkPuzzle]) {
+        for (const check of [checkMenu, checkCourse, checkGrading, checkCard, checkPuzzle]) {
           await check(page);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), check.name + ' overflow');
         }
         assert.deepEqual(errors, []);
-        console.log('PASS ' + width + 'px: guided course, submitted draft, incremental grading, resume and objective-only card');
+        console.log('PASS ' + width + 'px: menu keyboard and pointer navigation, course and training transfer, graded review, refresh, card retry and reading puzzle');
       } finally { await ctx.close(); }
     }
   } finally { await browser.close(); }

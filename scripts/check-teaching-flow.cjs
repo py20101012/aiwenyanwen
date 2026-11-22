@@ -100,6 +100,8 @@ const { articles } = require('../lib/content.ts');
 const { emptyArticle } = require('../lib/progress.ts');
 const { orderOptions } = require('../lib/option-order.ts');
 const { AttemptChoice } = require('../app/attempt-choice.tsx');
+const { WordTransferExercise } = require('../app/course-transfer.tsx');
+const { transferClues } = require('../lib/transfer-clues.ts');
 const { Practice, Reading } = componentModule('app/page.tsx', ['Practice', 'Reading']);
 const { ExamTraining } = componentModule('app/resources.tsx', ['ExamTraining']);
 const { examSets } = require('../lib/resources.ts');
@@ -166,6 +168,18 @@ for (const article of articles) {
     assert.ok(reading.indexOf('class="evidence-box"') < reading.indexOf('我已尝试，核对释义'), `${article.id}/${note.id}: evidence must precede meaning reveal`);
     assert.ok(!reading.includes('class="answer"'), `${article.id}/${note.id}: final meaning panel revealed early`);
     for (const prompt of note.prompts) assert.ok(reading.includes(escaped(prompt)), `${article.id}/${note.id}: parallel context clue missing`);
+    const exercise = { article, note, onConfirm: noop };
+    const freshTransfer = markup(WordTransferExercise, exercise);
+    const excerpt = freshTransfer.match(/<blockquote>(.*?)<\/blockquote>/s)?.[1]?.replace(/<\/?mark>/g, '');
+    assert.ok(excerpt && paragraphs.some(text => escaped(text).includes(excerpt)), article.id + '/' + note.id + ' must quote an actual original sentence');
+    assert.ok(freshTransfer.includes(escaped(note.transfer.text)));
+    assert.doesNotMatch(freshTransfer, /class="transfer-comparison"/);
+    const clue = transferClues[note.transfer.text] ?? note.transfer.reason;
+    for (const answer of [note.transfer.answer, (note.transfer.answer + 1) % note.transfer.options.length]) {
+      const marked = markup(WordTransferExercise, { ...exercise, answer });
+      assert.match(marked, /class="transfer-comparison"/);
+      assert.ok(marked.includes(escaped(clue)) && marked.includes(escaped(note.finalMeaning)));
+    }
     readingNotes++;
   }
 }
@@ -259,6 +273,24 @@ replay.unmount();
 
 // Checkbox edits are local. Only the explicit confirm action publishes a score.
 const { trainingData } = require('../lib/training-data.ts');
+const { trainingTransfers } = require('../lib/training-transfer.ts');
+const { TrainingTransferPractice } = require('../app/training-transfer.tsx');
+for (const group of [...trainingData.cards, ...trainingData.units]) {
+  const exercise = trainingTransfers[group.id];
+  const questions = trainingData.questions.filter(q => group.questionIds.includes(q.id));
+  const props = { groupId: group.id, questions, onConfirm: noop };
+  const fresh = markup(TrainingTransferPractice, props);
+  assert.ok(fresh.includes(escaped(exercise.passage)) && fresh.includes(escaped(exercise.prompt)));
+  assert.doesNotMatch(fresh, /class="transfer-comparison"/);
+  const anchor = questions.find(q => q.id === exercise.anchorId);
+  for (const answer of [0, 1]) {
+    const checked = markup(TrainingTransferPractice, { ...props, answer });
+    assert.match(checked, /class="transfer-comparison"/);
+    for (const text of [anchor.evidence, exercise.evidence, exercise.explanation, exercise.comparison]) {
+      assert.ok(checked.includes(escaped(text)), group.id + ': missing evidence for comparing both passages');
+    }
+  }
+}
 const essay = trainingData.questions.find(question => question.kind === 'short');
 const { TrainingGrading } = require('../app/training-grading.tsx');
 const grading = (rubric, celebrate) => markup(TrainingGrading, {

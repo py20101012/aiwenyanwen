@@ -5,7 +5,7 @@ import { restoreTermActivity, type TermHistory } from './term-activity';
 
 export const STORAGE_KEY = "wenyan-path-progress-v1";
 export type View = "library" | "study" | "reading" | "practice" | "result" | "texts" | "exams" | "play" | "training";
-export type WordProgress = { focus: number; revealed: boolean; evidence: number[]; checked: boolean; transfer: number | null };
+export type WordProgress = { focus: number; revealed: boolean; evidence: number[]; checked: boolean; transfer: number | null; transferFromResult?: true };
 export type ArticleProgress = {
   selectedNoteId: string | null;
   words: Record<string, WordProgress>;
@@ -133,7 +133,10 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
         // 可以先尝试证据，再核对释义；两种学习动作不互为前置条件。
         const checked = compatible && evidence.length > 0 && word.checked === true;
         const evidencePass = checked && evidence.length === note.evidenceAnswer.length && note.evidenceAnswer.every((item) => evidence.includes(item));
-        entry.words[note.id] = { focus: index(word.focus, 4) ?? 0, revealed, evidence, checked, transfer: evidencePass ? index(word.transfer, note.transfer.options.length) : null };
+        // Result-page practice can be confirmed independently of the reading evidence exercise.
+        const transfer = compatible && (evidencePass || word.transferFromResult === true) ? index(word.transfer, note.transfer.options.length) : null;
+        entry.words[note.id] = { focus: index(word.focus, 4) ?? 0, revealed, evidence, checked, transfer,
+          ...(transfer !== null && word.transferFromResult === true ? { transferFromResult: true } : {}) };
       }
       entry.selectedNoteId = article.notes.some((note) => note.id === source.selectedNoteId) ? source.selectedNoteId as string : null;
       const answers = record(source.answers);
