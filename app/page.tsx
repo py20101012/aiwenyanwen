@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { articles, type Article, type WordNote } from "@/lib/content";
 import { orderOptions } from "@/lib/option-order";
 import { levels } from "@/lib/curriculum";
+import { LearningNoteContext, LearningNoteEditor, type NotebookDrafts } from "@/app/learning-note-editor";
+import { saveLearningNote, type NoteSource } from "@/lib/learning-notes";
 import { Study } from "@/app/study";
 import { SiteNavigation } from "@/app/site-navigation";
 import { courseClues, type ReviewTarget } from "@/lib/mistake-notebook";
@@ -17,7 +19,7 @@ import { NextLearningStep } from "@/app/next-learning-step";
 import { CourseTransfer, WordTransferExercise } from "@/app/course-transfer";
 import { LearningMilestone } from "@/app/learning-milestone";
 import { CourseRoadmap, CourseRecall, ThinkingPrompt, visitLearningSection } from "@/app/course-method";
-import { STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
+import { MAX_BACKUP_LENGTH, STORAGE_KEY, emptyArticle, emptyProgress, emptyWord, restoreProgressWithReport, serializeProgress, type ArticleProgress, type Progress, type View, type WordProgress } from "@/lib/progress";
 import { emptyTraining } from "@/lib/training-progress";
 import EmailAccount from "@/app/email-account";
 import { emailAuthConfigured } from "@/lib/email-auth";
@@ -32,11 +34,15 @@ export default function Home() {
   const [progress, replaceProgress] = useState<Progress>(() => emptyProgress(articles));
   const [courseFinish, setCourseFinish] = useState<CourseFinish | null>(null);
   const reviewTarget = useRef<ReviewTarget | null>(null);
+  const [noteTarget, setNoteTarget] = useState<NoteSource | null>(null);
+  const notebookDrafts = useRef<NotebookDrafts>(new Map());
+  const consumeNoteTarget = useCallback(() => setNoteTarget(null), []);
   const setProgress = (edit: Progress | ((current: Progress) => Progress)) => {
     const when = new Date();
     replaceProgress(current => recordTermActivity(current, typeof edit === "function" ? edit(current) : edit, articles, when));
   };
   const [ready, setReady] = useState(false);
+  const [backupTooLarge, setBackupTooLarge] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const [storageReadBlocked, setStorageReadBlocked] = useState(false);
   const [clearRequested, setClearRequested] = useState(false);
@@ -88,6 +94,8 @@ export default function Home() {
     try {
       if (localStorage.getItem(STORAGE_KEY) !== lastStored.current) { setExternalUpdate(true); return; }
       const serialized = serializeProgress(progress, articles);
+      setBackupTooLarge(serialized.length > MAX_BACKUP_LENGTH);
+      if (serialized.length > MAX_BACKUP_LENGTH) return;
       localStorage.setItem(STORAGE_KEY, serialized); lastStored.current = serialized; setStorageFailed(false);
     }
     catch { setStorageFailed(true); }
@@ -104,6 +112,7 @@ export default function Home() {
   const restoreConfirmed = (next: Progress) => {
     let canSave = true;
     try { lastStored.current = localStorage.getItem(STORAGE_KEY); setStorageReadBlocked(false); } catch { canSave = false; setStorageFailed(true); setStorageReadBlocked(true); }
+    notebookDrafts.current.clear();
     replaceProgress(next); setUnreadableBackup(null); setExternalUpdate(false);
     setRecoveryMessage(canSave ? "学习备份已恢复，自动保存已启用。" : "备份已读入当前页面，但无法访问浏览器存储；请另存备份，刷新可能丢失本次操作。");
   };
@@ -122,6 +131,7 @@ export default function Home() {
   const openResources = (mode: "texts" | "exams", id: string | null = null) => setProgress((current) => ({ ...current, view: mode, resources: { ...current.resources, [mode === "texts" ? "selectedTextId" : "selectedExamId"]: id } }));
 
   useEffect(() => {
+    if (noteTarget) return;
     const target = reviewTarget.current;
     if (target && ((view === 'practice' && target.source === 'course') || (view === 'exams' && target.source === 'exam'))) {
       const id = (target.source === 'course' ? 'course-question-' : 'question-') + target.questionId;
@@ -146,6 +156,36 @@ export default function Home() {
       if (sourceArticle) chooseArticle(sourceArticle, 'practice');
     }
   };
+  const openNote = (source: NoteSource) => {
+    if (source.kind === "free") return;
+    reviewTarget.current = null;
+    setNoteTarget(source);
+    if (source.kind === "training") setView("training");
+    else if (source.kind === "course") {
+      const lesson = articles.find(a => a.id === source.id);
+      if (lesson) chooseArticle(lesson, source.questionId === undefined ? "reading" : "practice");
+    } else openResources(source.kind === "text" ? "texts" : "exams", source.id);
+  };
+  useEffect(() => {
+    if (!noteTarget || noteTarget.questionId !== undefined || noteTarget.kind === "training") return;
+    const frame = requestAnimationFrame(() => {
+      if (noteTarget.kind === "course") {
+        const panel = document.querySelector<HTMLDetailsElement>("#course-journal");
+        if (panel) { panel.open = true; panel.querySelector("textarea")?.focus(); }
+      } else document.getElementById("resource-note")?.focus();
+      consumeNoteTarget();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [noteTarget, consumeNoteTarget]);
+  function writeNote(source: NoteSource, body: string) {
+    const next = saveLearningNote(progress, source, body);
+    if (body) {
+      const size = serializeProgress(next, articles).length;
+      if (size > MAX_BACKUP_LENGTH && (!backupTooLarge || size >= serializeProgress(progress, articles).length)) return false;
+    }
+    setProgress(current => saveLearningNote(current, source, body));
+    return true;
+  }
   const toggleFavorite = (id: string) => setProgress((current) => ({ ...current, favorites: current.favorites.includes(id) ? current.favorites.filter((item) => item !== id) : [...current.favorites, id] }));
 
   const orderedQuestions = useMemo(
@@ -159,7 +199,8 @@ export default function Home() {
   );
 
   return (
-    <main>
+    <LearningNoteContext.Provider value={{ progress, drafts: notebookDrafts.current, target: noteTarget, consumeTarget: consumeNoteTarget, write: writeNote,
+      temporary: storageFailed || storageReadBlocked || externalUpdate || unreadableBackup !== null }}><main>
       <header className="site-header has-column-menu">
         <button className="brand" disabled={!ready} onClick={() => setView("library")} aria-label="回到文章列表">
           <span className="brand-mark">文</span><span>文言小径</span>
@@ -172,16 +213,16 @@ export default function Home() {
       </header>
 
       {!ready ? <p className="content-wrap loading-progress" role="status">正在打开书签…</p> : <>
-      <div className="save-status content-wrap" role="status">{unreadableBackup !== null || externalUpdate || storageReadBlocked ? "自动保存已暂停；请先处理下方记录提示。这次操作暂不保存。" : storageFailed ? "当前浏览器无法保存进度，离开或刷新后可能丢失；仍可继续学习。" : "书签自动保存在此浏览器，下次打开可以接着学。"}</div>
+      <div className="save-status content-wrap" role="status">{backupTooLarge ? "当前记录超过备份容量，已保留上次成功保存的版本。请在本页缩短笔记或移除不需要的记录，恢复保存后再离开。" : unreadableBackup !== null || externalUpdate || storageReadBlocked ? "自动保存已暂停；请先处理下方记录提示。这次操作暂不保存。" : storageFailed ? "当前浏览器无法保存进度，离开或刷新后可能丢失；仍可继续学习。" : "书签自动保存在此浏览器，下次打开可以接着学。"}</div>
       {storageReadBlocked && <section className="recovery-notice content-wrap" role="alert"><h2>暂时读不到浏览器中的原记录</h2><p>为避免覆盖可能存在的旧记录，已暂停保存。仍可学习，但离开前请到“我的学习”导出本次记录；恢复浏览器存储权限后刷新，或导入备份。</p><button onClick={() => setView("study")}>去备份本次记录</button></section>}
       {externalUpdate && <section className="recovery-notice content-wrap" role="alert"><h2>另一个页面更新了学习记录</h2><p>为避免互相覆盖，这一页已暂停保存。请先去“我的学习”导出本页记录，再刷新读取最新记录；也可导入你要保留的备份。</p><button onClick={() => setView("study")}>去备份本页记录</button></section>}
       {recoveryMessage && <div className="recovery-notice content-wrap" role="status"><p>{recoveryMessage}</p>{unreadableBackup === null && <button onClick={() => setRecoveryMessage("")}>知道了</button>}</div>}
       {unreadableBackup !== null && <section className="recovery-notice content-wrap"><h2>先保留旧记录</h2><p>原始数据未被覆盖。请复制下面的内容另存，或去“我的学习”导入可用备份。只有你确认后，才会用当前进度开始保存。</p><details><summary>展开原始记录以便另存</summary><textarea aria-label="无法恢复的原始学习记录" readOnly value={unreadableBackup} rows={5} onFocus={(event) => event.target.select()} /></details><button onClick={() => { setUnreadableBackup(null); setRecoveryMessage("已按你的确认启用当前学习记录保存。"); }}>已另存旧记录，启用当前记录</button></section>}
       {upgradeBackup !== null && view === "study" && <details className="recovery-notice content-wrap"><summary>保留的升级前备份 · 可复制另存</summary><p>课程变更前的原始记录另存于此浏览器，不会随本次学习改写。它不是跨设备云备份；清理浏览器或“清除全部记录”会一并移除。</p><textarea aria-label="升级前学习备份" readOnly value={upgradeBackup} rows={4} onFocus={(event) => event.target.select()} /></details>}
       {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onTraining={() => setView("training")} />}
-      {view === "training" && <GradedTraining initialTarget={reviewTarget.current?.source === "training" ? reviewTarget.current : undefined} progress={progress.training ?? emptyTraining()} onChange={change => setProgress(current => ({ ...current, training: change(current.training ?? emptyTraining()) }))} onBackup={() => setView('study')} />}
+      {view === "training" && <GradedTraining initialNote={noteTarget?.kind === "training" ? noteTarget : undefined} initialTarget={reviewTarget.current?.source === "training" ? reviewTarget.current : undefined} progress={progress.training ?? emptyTraining()} onChange={change => setProgress(current => ({ ...current, training: change(current.training ?? emptyTraining()) }))} onBackup={() => setView('study')} />}
       {view === "play" && <LearningPlay progress={progress.resources} onOpen={openResources} onChange={change => setProgress(current => ({ ...current, resources: change(current.resources) }))} />}
-      {view === "study" && <Study onReviewQuestion={openReviewQuestion} articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
+      {view === "study" && <Study onOpenNote={openNote} onReviewQuestion={openReviewQuestion} articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
       {(view === "texts" || view === "exams") && <ResourceLibrary mode={view} progress={progress.resources} onMode={openResources} onChange={(change) => setProgress((current) => ({ ...current, resources: change(current.resources) }))} />}
       {view === "reading" && (
         <Reading
@@ -230,10 +271,10 @@ export default function Home() {
         {ready && <button className="clear-progress" onClick={() => setClearRequested(true)}>清除本机学习记录</button>}
         {clearRequested && <div className="confirm-panel" role="alert"><p>将清除本机全部阅读、练习、手记、收藏和复习记录（包括旧记录及升级前备份）。未导出备份则无法恢复。</p><div className="backup-actions"><button onClick={() => setClearRequested(false)}>取消清除</button><button onClick={() => {
           try { for (const key of Object.keys(localStorage)) if (key.startsWith(`${STORAGE_KEY}-recovery-`)) localStorage.removeItem(key); lastStored.current = localStorage.getItem(STORAGE_KEY); } catch { setStorageFailed(true); }
-          replaceProgress(emptyProgress(articles)); setUpgradeBackup(null); setUnreadableBackup(null); setExternalUpdate(false); setRecoveryMessage(""); setClearRequested(false);
+          notebookDrafts.current.clear(); replaceProgress(emptyProgress(articles)); setUpgradeBackup(null); setUnreadableBackup(null); setExternalUpdate(false); setRecoveryMessage(""); setClearRequested(false);
         }}>确认清除全部记录</button></div></div>}
       </footer>
-    </main>
+    </main></LearningNoteContext.Provider>
   );
 }
 
@@ -375,7 +416,7 @@ function Reading({ article, selectedNote, hintLevel, revealed, onSelect, onRevea
         <CourseRecall article={article} onWord={openWord} />
         <ReadingCompass article={article} />
         <details className="course-deep-reading"><summary>从情境到理解 · 核对“阳”，尝试解释“阴”</summary><YinYangTrail article={article} trail={trail} onChange={onTrail} key={article.id} /></details>
-        <details className="reflection-panel"><summary>我的解读手记 · 把画面、依据和整体连起来</summary><p>自选书写练习，不自动判分。每格最多 1000 字，随本篇进度保存在此浏览器。</p>{([
+        <details className="reflection-panel" id="course-journal"><summary>学习笔记 · 我的解读手记</summary><p>自选书写练习，不自动判分。每格最多 1000 字，随本篇进度保存在此浏览器。</p>{([
           ["scene", "① 感受画面", "只用原文给出的内容，写一写你看到的景物、动作或人物处境。不要添入原文未写的细节。"],
           ["reasoning", "② 说清依据", `我把“${article.notes.find((note) => note.category === "推理")?.term}”理解为……，因为原文写……`],
           ["whole", "③ 联系整体", "把本篇的事实（阳）和理解（阴）连起来。这个解释能照应全篇吗？有没有原文不足以证明的地方？"],
@@ -502,6 +543,7 @@ function Practice({ article, answers, previouslyCompleted, onAnswer, onFinish, o
             onDraftChange={dirty => setDrafts(previous => previous[questionIndex] === dirty ? previous : { ...previous, [questionIndex]: dirty })}
             explanation={<ol className="answer-points"><li><b>参考判断</b>{ordered.options[ordered.correctIndex]}</li>{evidence && <li><b>回读原句</b><blockquote>{evidence}</blockquote></li>}<li><b>推断过程</b>{question.explanation}</li></ol>}
             incorrectExplanation={<ol className="answer-points"><li><b>比较两种判断</b><p>这次选的是“{selected}”，参考判断是“{ordered.options[ordered.correctIndex]}”。</p></li>{evidence && <li><b>回读原句</b><blockquote>{evidence}</blockquote></li>}<li><b>判断理由</b><p>{question.explanation}</p></li><li><b>订正</b>重读全文，用原文中的一个词或一句话说明你改选的理由。找不到时先保留疑问，不补造理由。</li></ol>} />
+          <LearningNoteEditor source={{ kind: "course", id: article.id, questionId: String(questionIndex) }} />
           {correctedQuestions.includes(questionIndex) && !drafts[questionIndex] && <div className="course-correction-receipt">
             <LearningMilestone title={`第 ${questionIndex + 1} 题已订正`} detail="你重新核对了选项，这次答对了。" />
           </div>}

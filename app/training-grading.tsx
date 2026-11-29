@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { LearningMilestone } from './learning-milestone';
+import { LearningNoteEditor } from './learning-note-editor';
 import type { TrainingQuestion } from '@/lib/training-types';
 import type { TrainingAttempt } from '@/lib/training-progress';
 import './training-grading.css';
@@ -60,6 +61,7 @@ export function TrainingGrading({ title, questions, attempt, attemptNumber, curr
         </div>
         <PointChecklist key={current.id} question={current} saved={attempt.rubric[current.id]}
           hasNext={remaining > 0} onConfirm={points => onConfirm(current.id, points)} onLeave={onLeave} />
+        <LearningNoteEditor key={'note-' + current.id} source={{ kind: 'training', id: current.groupId, questionId: current.id }} />
       </div>
     </> : <div className="grading-body">
       <div id="grading-question-heading" tabIndex={-1}>

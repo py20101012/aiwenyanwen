@@ -1,0 +1,13 @@
+.learning-note-editor { margin: .6rem 0; text-align: start; scroll-margin: 3rem; }
+.learning-note-editor button { cursor: pointer; min-height: 44px; font: inherit; }
+.note-door { padding: .35rem .75rem; color: #285247; background: transparent; border: 1px solid #bbcbbc; border-radius: .4rem; font-size: .9rem; }
+.note-paper { background: #faf8ee; border: 1px solid #dcd6be; border-inline-start: 3px solid #918455; border-radius: .5rem; padding: clamp(.7rem, 2vw, 1.15rem); color: #30463c; }
+.note-paper label { display: block; margin-bottom: .45rem; font-weight: 600; }
+.note-paper textarea { display:block; font: 1rem/1.65 var(--sans); width:100%; background:#fffefa; }
+.note-status { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.2rem .7rem; font-size:.82rem; color:#546253; margin:.35rem 0; }
+.note-controls, .note-delete { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-top:.5rem; }
+.note-controls button,.note-delete button { border:1px solid #b8c5b6; background:transparent; color:#254837; border-radius:.4rem; padding:.3rem .75rem; }
+.note-controls .note-save { background:#285445; color:white; }
+.note-controls button:disabled { opacity:.55; cursor:default; }
+.note-delete p { margin:0 .4rem 0 0; }
+.learning-note-editor :focus-visible { outline: 3px solid #997139; outline-offset:2px; }

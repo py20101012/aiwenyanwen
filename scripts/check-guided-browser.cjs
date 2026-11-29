@@ -277,6 +277,11 @@ async function checkGrading(page) {
   await focused(page, 'grading-question-heading');
   assert.match(await heading.innerText(), /第\s*5\s*题/);
   assert.deepEqual(await rubric(page), { V01Q4: [0] });
+  const gradingNote = panel.locator('.learning-note-editor');
+  await gradingNote.getByRole('button', { name: '记学习笔记' }).click();
+  await gradingNote.getByRole('textbox', { name: '笔记内容' }).fill('核评第五题时记下：漏了原句。');
+  await gradingNote.getByRole('button', { name: '保存笔记' }).click();
+  assert.deepEqual(await rubric(page), { V01Q4: [0] }, 'recording a note must not confirm or change the grade');
   await panel.getByRole('checkbox').first().check();
   await panel.getByRole('button', { name: /稍后核评/ }).click();
   await page.reload();
@@ -385,6 +390,180 @@ async function checkPuzzle(page) {
   assert.match(await milestone(puzzle, false), /行文顺序/);
 }
 
+async function checkNotebook(page) {
+  const { noteKey } = require('../lib/learning-notes.ts');
+  const scores = async () => {
+    const p = await progress(page);
+    return {
+      courses: Object.fromEntries(Object.entries(p.entries).filter(([, e]) => e.completed || Object.keys(e.answers).length)
+        .map(([id, e]) => [id, { answers: e.answers, completed: e.completed }])),
+      exams: p.resources.examAnswers,
+      attempts: Object.fromEntries(Object.entries(p.training.groups).map(([id, group]) => [id, group.attempts])),
+    };
+  };
+  const beforeScores = await scores();
+  assert.ok(beforeScores.attempts.V01.at(-1).rubric.V01Q4.length, 'exercise a previously graded essay');
+  const editor = source => page.locator('[id="learning-note-' + noteKey(source) + '"]');
+  const notebook = page.getByRole('region', { name: '学习笔记', exact: true });
+  const openBook = async () => {
+    if (!await notebook.isVisible()) {
+      await goTo(page, '我的学习');
+      await page.getByRole('button', { name: '学习笔记', exact: true }).click();
+    }
+    await notebook.waitFor();
+  };
+  const byBody = text => notebook.getByRole('article').filter({ hasText: text });
+  const atSource = async (source, text) => {
+    const field = editor(source).getByRole('textbox', { name: '笔记内容' });
+    await field.waitFor();
+    assert.equal(await field.inputValue(), text);
+    const id = 'learning-note-' + noteKey(source);
+    await page.waitForFunction(id => {
+      const input = document.getElementById(id)?.querySelector('textarea');
+      const top = input?.getBoundingClientRect().top;
+      return input && input === document.activeElement && top >= 0 && top < innerHeight;
+    }, id).catch(async error => {
+      throw new Error(id + ' must reopen, receive focus and scroll into view. Active element/field position: ' +
+        await page.evaluate(id => [document.activeElement?.tagName, document.activeElement?.id,
+          document.getElementById(id)?.querySelector('textarea')?.getBoundingClientRect().top].join(' '), id), { cause: error });
+    });
+  };
+  const openQuestion = async (source, text) => {
+    await openBook();
+    await byBody(text).getByRole('button', { name: '回到原题' }).click();
+    await atSource(source, text);
+  };
+  const write = async (source, text) => {
+    const panel = editor(source);
+    await panel.getByRole('button', { name: '记学习笔记' }).click();
+    const field = panel.getByRole('textbox', { name: '笔记内容' });
+    const save = panel.getByRole('button', { name: '保存笔记' });
+    assert.equal(await save.isDisabled(), true);
+    await field.fill(text);
+    assert.equal((await progress(page)).learningNotes?.[noteKey(source)], undefined, 'unconfirmed text is not a saved note');
+    await save.click();
+    await panel.getByRole('button', { name: '查看学习笔记' }).waitFor();
+  };
+
+  await goTo(page, '学习书房');
+  await page.locator('.scholar-start-button').click();
+  const journal = page.locator('#course-journal');
+  await journal.locator('summary').click();
+  const reflection = '看见人把书送回原处。';
+  await journal.locator('textarea').first().fill(reflection);
+  const course = { kind: 'course', id: (await progress(page)).articleId, questionId: '0' };
+  await page.getByRole('button', { name: /我读完了，去练一练/ }).click();
+  const courseBody = '短课原题：代回句中，核对主语。';
+  const courseEditor = editor(course);
+  await courseEditor.getByRole('button', { name: '记学习笔记' }).click();
+  await courseEditor.getByRole('textbox').fill('离开原题查证时的临时草稿。');
+  await openBook();
+  assert.equal(await byBody('临时草稿').count(), 0);
+  await byBody(reflection).getByRole('button', { name: '回到原文' }).click();
+  await page.getByRole('button', { name: /我读完了，去练一练/ }).click();
+  await courseEditor.getByRole('button').first().click();
+  assert.equal(await courseEditor.getByRole('textbox').inputValue(), '离开原题查证时的临时草稿。');
+  await courseEditor.getByRole('button', { name: '放弃本次修改' }).click();
+  await write(course, courseBody);
+
+  await goTo(page, '五级训练');
+  await page.locator('.training-book').filter({ hasText: 'V01 /' }).click();
+  const group = { kind: 'training', id: 'V01' };
+  const question = { ...group, questionId: 'V01Q4' };
+  const trainingBody = '第四题：我漏写了依据。';
+  const groupBody = '先通读借灯与还衣的经过。';
+  const gradedNote = editor({ ...group, questionId: 'V01Q5' });
+  await gradedNote.getByRole('button', { name: '查看学习笔记' }).click();
+  assert.equal(await gradedNote.getByRole('textbox').inputValue(), '核评第五题时记下：漏了原句。');
+  await write(group, groupBody);
+  await write(question, trainingBody);
+  await goTo(page, '真题研读');
+  await page.locator('.resource-card').first().click();
+  const examMemo = '这组材料的人物称谓还要辨清。';
+  await page.locator('#resource-note').fill(examMemo);
+  const firstExam = page.locator('.exam-question').first();
+  const exam = { kind: 'exam', id: (await progress(page)).resources.selectedExamId,
+    questionId: (await firstExam.getAttribute('id')).slice('question-'.length) };
+  const examBody = '这道自编配套题要区分两句的说话人。';
+  await write(exam, examBody);
+
+  await openBook();
+  const freeBody = '复习随笔\n<em>原文证据</em>';
+  await notebook.getByRole('button', { name: '写随笔' }).click();
+  await notebook.getByRole('textbox', { name: '笔记内容' }).fill(freeBody);
+  await goTo(page, '学习书房');
+  await openBook();
+  assert.equal(await byBody('复习随笔').count(), 0, 'an unfinished free-form draft is not a notebook entry');
+  await notebook.getByRole('button', { name: '继续写随笔' }).click();
+  assert.equal(await notebook.getByRole('textbox', { name: '笔记内容' }).inputValue(), freeBody);
+  await notebook.getByRole('button', { name: '保存笔记' }).click();
+  await byBody('复习随笔').waitFor();
+  assert.equal(await byBody('复习随笔').locator('em').count(), 0, 'personal markup is displayed as text');
+  await page.reload();
+  await openBook();
+  for (const body of [reflection, courseBody, groupBody, trainingBody, examMemo, examBody, '复习随笔']) {
+    assert.equal(await byBody(body).count(), 1, 'saved item should be shown once after refresh: ' + body);
+  }
+  await page.getByRole('button', { name: /返回学习记录/ }).click();
+  await page.locator('.backup-text summary').click();
+  await page.getByRole('button', { name: '生成备份文本' }).click();
+  const exported = await page.getByRole('textbox', { name: '备份文本', exact: true }).inputValue();
+  const envelope = JSON.parse(exported);
+  assert.equal(envelope.version, 7);
+  assert.equal(envelope.data.learningNotes[noteKey(question)], trainingBody);
+  assert.ok(Object.values(envelope.data.learningNotes).includes(freeBody));
+  await openBook();
+  await notebook.getByLabel('笔记来源').selectOption('training');
+  await notebook.getByLabel('搜索笔记').fill('漏写');
+  assert.equal(await notebook.getByRole('article').count(), 1);
+  await openQuestion(question, trainingBody);
+  assert.equal(await page.locator('#grading-question-heading').count(), 0, 'return to the source without restarting grading');
+  await openBook();
+  await byBody(groupBody).getByRole('button', { name: '回到本组训练' }).click();
+  await atSource(group, groupBody);
+  await openQuestion(course, courseBody);
+  await openQuestion(exam, examBody);
+  await openBook();
+  await byBody(examMemo).getByRole('button', { name: '回到原文' }).click();
+  await focused(page, 'resource-note');
+  assert.equal(await page.locator('#resource-note').inputValue(), examMemo);
+  await openBook();
+  await byBody(reflection).getByRole('button', { name: '回到原文' }).click();
+  await page.waitForFunction(() => !!document.activeElement?.closest('#course-journal[open]'));
+  assert.equal(await journal.locator('textarea').first().inputValue(), reflection);
+  await openBook();
+
+  await byBody('复习随笔').getByRole('button', { name: '编辑随笔' }).click();
+  const field = notebook.getByRole('textbox', { name: '笔记内容' });
+  await field.fill('尚未决定要保存的改写。');
+  await notebook.getByRole('button', { name: '放弃本次修改' }).click();
+  await byBody('复习随笔').getByRole('button', { name: '编辑随笔' }).click();
+  assert.equal(await field.inputValue(), freeBody);
+  await notebook.getByRole('button', { name: '删除笔记' }).click();
+  await notebook.getByRole('button', { name: '保留笔记' }).click();
+  assert.equal(await field.inputValue(), freeBody);
+  await notebook.getByRole('button', { name: '删除笔记' }).click();
+  await notebook.getByRole('button', { name: '确认删除' }).click();
+  await page.reload();
+  await openBook();
+  assert.equal(await byBody('复习随笔').count(), 0);
+  assert.equal(await byBody(trainingBody).count(), 1);
+  assert.deepEqual(await scores(), beforeScores, 'writing, opening and deleting notes cannot change prior attempts, rubric or scores');
+  await page.getByRole('button', { name: /返回学习记录/ }).click();
+  const file = { name: 'notes-v7.json', mimeType: 'application/json', buffer: Buffer.from(exported) };
+  const upload = page.getByLabel('选择学习备份');
+  await upload.setInputFiles(file);
+  await page.getByRole('button', { name: '取消恢复' }).click();
+  assert.ok(!Object.values((await progress(page)).learningNotes).includes(freeBody), 'preview and cancel must not import');
+  await upload.setInputFiles(file);
+  await page.getByRole('button', { name: '确认替换学习记录' }).click();
+  await page.reload();
+  await openBook();
+  await byBody('复习随笔').waitFor();
+  assert.deepEqual((await progress(page)).learningNotes, envelope.data.learningNotes);
+  assert.deepEqual(await scores(), beforeScores, 'restoring the v7 file retains all previous marks');
+}
+
 async function run() {
   await fs.access(path.join(out, 'index.html'));
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
@@ -408,12 +587,12 @@ async function run() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin);
-        for (const check of [checkMenu, checkCourse, checkGrading, checkCard, checkPuzzle]) {
+        for (const check of [checkMenu, checkCourse, checkGrading, checkCard, checkPuzzle, checkNotebook]) {
           await check(page);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), check.name + ' overflow');
         }
         assert.deepEqual(errors, []);
-        console.log('PASS ' + width + 'px: menu keyboard and pointer navigation, course and training transfer, graded review, refresh, card retry and reading puzzle');
+        console.log('PASS ' + width + 'px: navigation, transfer, graded review, card retry, reading puzzle and notebook from source to saved review');
       } finally { await ctx.close(); }
     }
   } finally { await browser.close(); }

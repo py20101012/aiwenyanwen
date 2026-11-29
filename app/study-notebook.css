@@ -1,0 +1,26 @@
+.study-notebook { max-width: 850px; margin: 22px auto 0; }
+.study-notebook-launch { align-self: center; flex-shrink: 0; }
+.study-notebook-heading, .study-notebook-tools, .study-notebook-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.study-notebook-heading { justify-content: space-between; padding-bottom: 18px; border-bottom: 2px solid #526b54; }
+.study-notebook-heading h1 { margin: 4px 0 0; font-size: clamp(30px, 4vw, 46px); color: #254b3c; line-height: 1.3; }
+.study-notebook-heading .primary-button { margin: 0; min-height: 44px; }
+.study-notebook-editor { margin-top: 18px; }
+.study-notebook-editor h2 { margin: 0; color: #254b3c; font-size: 22px; }
+.study-notebook-tools { margin: 22px 0 0; align-items: end; gap: 12px 18px; }
+.study-notebook-tools label { min-width: 0; display: grid; gap: 5px; color: #435a47; font: 600 14px/1.5 var(--sans); }
+.study-notebook-tools label:first-child { flex: 1 1 230px; }
+.study-notebook-tools input, .study-notebook-tools select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; font: 16px/1.5 var(--sans); border: 1px solid #a6b5a2; border-radius: 6px; color: #263f35; background: #fffdf7; }
+.study-notebook-count { color: #50614e; font: 14px/1.8 var(--sans); margin: 16px 0; }
+.study-notebook-list { color: #2e4437; }
+.study-notebook-entry { display: grid; grid-template-columns: 5rem minmax(0,1fr); align-items: start; gap: 14px; border-top: 1px solid #c1cebb; padding: 22px 0; }
+.study-notebook-source { justify-self: start; padding: 3px 10px; background: #e9eee2; border-radius: 4px; color: #3b573c; font: 600 13px/1.5 var(--sans); }
+.study-notebook-content { min-width: 0; overflow-wrap: anywhere; }
+.study-notebook-content h2 { margin: 0; color: #254b3c; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.5; }
+.study-notebook-context { font: 14px/1.65 var(--sans); color: #5e6e5b; margin: 4px 0; }
+.study-notebook-body { white-space: pre-wrap; line-height: 1.85; margin: 10px 0; }
+.study-notebook-actions { gap: 14px; }
+.study-notebook-actions button { min-height: 44px; color: #2d5947; padding: 3px 0; font: 600 15px/1.5 var(--sans); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 540px) {
+  .study-notebook-entry { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .study-notebook-launch { align-self: flex-start; }
+}

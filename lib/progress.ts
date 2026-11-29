@@ -1,3 +1,4 @@
+import { notePrompts, restoreLearningNotes } from "./learning-notes";
 import type { Article } from "./content";
 import { emptyResources, restoreResources, resourceRevisions, type ResourceProgress } from "./resource-progress";
 import { restoreTraining, type TrainingProgress } from './training-progress';
@@ -17,7 +18,7 @@ export type ArticleProgress = {
   conclusion: number | null;
   reflection: { scene: string; reasoning: string; whole: string };
 };
-export type Progress = { view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress; training?: TrainingProgress; termActivity?: TermHistory };
+export type Progress = { learningNotes?: Record<string, string>; view: View; articleId: string; entries: Record<string, ArticleProgress>; favorites: string[]; reviewed: string[]; warmup: { step: number; picked: number | null }; resources: ResourceProgress; training?: TrainingProgress; termActivity?: TermHistory };
 export const emptyWord = (): WordProgress => ({ focus: 0, revealed: false, evidence: [], checked: false, transfer: null });
 export const emptyArticle = (): ArticleProgress => ({ selectedNoteId: null, words: {}, answers: {}, completed: false, stage: "reading", facts: [], factsChecked: false, conclusion: null, reflection: { scene: "", reasoning: "", whole: "" } });
 export const emptyProgress = (articles: Article[]): Progress => ({ view: "library", articleId: articles[0]?.id ?? "", entries: {}, favorites: [], reviewed: [], warmup: { step: 0, picked: null }, resources: emptyResources() });
@@ -33,7 +34,7 @@ const OPTION_ORDER_REVISION = "option-order-v1";
 const WARMUP_REVISION = "warmup-v1";
 // 阴阳结论现用 `${article.id}-insight` 作稳定种子；旧版按全库位置轮换。
 const CONCLUSION_ORDER_REVISION = "article-id-insight-v1";
-const MAX_BACKUP_LENGTH = 2_000_000;
+export const MAX_BACKUP_LENGTH = 2_000_000;
 
 // 从已经发布的 Git commit a4979a7 只读重建并核对；用于首次升级时逐篇迁移 v1。
 // 旧版只保存全局签名，只有确知该快照时才能反查每篇的签名，不能猜测索引。
@@ -106,7 +107,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
   if (raw.length > MAX_BACKUP_LENGTH) return failed("invalid", "学习备份超过大小限制，尚未恢复。原始备份未被修改，请保留文件。");
   try {
     const saved = record(JSON.parse(raw));
-    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4 && saved.version !== 5 && saved.version !== 6) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
+    if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3 && saved.version !== 4 && saved.version !== 5 && saved.version !== 6 && saved.version !== 7) return failed("unsupported", "这份备份的版本无法识别，尚未恢复。请保留原始备份，不要覆盖它。");
     if (!isRecord(saved.data) || !isRecord(saved.data.entries)) return failed("invalid", "学习备份缺少必要的记录，尚未恢复。原始备份未被修改，请保留文件。");
     const data = record(saved.data);
     const result = emptyProgress(articles);
@@ -159,15 +160,17 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const noteKeys = articles.filter((article) => compatibleArticleIds.has(article.id)).flatMap((article) => article.notes.map((note) => `${article.id}:${note.id}`));
     const validNoteKeys = new Set(noteKeys);
     result.reviewed = Array.isArray(data.reviewed) ? [...new Set(data.reviewed.filter((key): key is string => typeof key === "string" && validNoteKeys.has(key)))] : [];
+    const { notes, archived } = restoreLearningNotes(saved.version >= 6 ? data.learningNotes : undefined, articles, record(saved.notePrompts));
+    if (Object.keys(notes).length) result.learningNotes = notes;
     const active = result.entries[result.articleId];
-    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" || data.view === "play" || saved.version === 6 && data.view === "training" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
+    result.view = data.view === "reading" || data.view === "practice" || data.view === "study" || data.view === "texts" || data.view === "exams" || data.view === "play" || saved.version >= 6 && data.view === "training" ? data.view : data.view === "result" && active?.completed ? "result" : "library";
     const warmup = record(data.warmup);
     result.warmup = { step: index(warmup.step, 3) ?? 0, picked: legacyCompatible || knownLegacy !== null || saved.version >= 2 && saved.warmupRevision === WARMUP_REVISION ? index(warmup.picked, 3) : null };
     const resources = restoreResources(data.resources, saved.resourceRevisions);
     result.resources = resources.progress;
-    const training = restoreTraining(saved.version === 6 && Object.hasOwn(data, 'training') ? data.training : undefined);
-    if (saved.version === 6 && Object.hasOwn(data, 'training')) result.training = training.progress;
-    if (saved.version === 6 && Object.hasOwn(data, 'termActivity')) {
+    const training = restoreTraining(saved.version >= 6 && Object.hasOwn(data, 'training') ? data.training : undefined);
+    if (saved.version >= 6 && Object.hasOwn(data, 'training')) result.training = training.progress;
+    if (saved.version >= 6 && Object.hasOwn(data, 'termActivity')) {
       const savedExamRevisions = record(saved.resourceRevisions);
       const compatibleExams = new Set(Object.keys(resourceRevisions).filter(id =>
         Object.hasOwn(savedExamRevisions, id) && savedExamRevisions[id] === resourceRevisions[id]));
@@ -179,7 +182,7 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
       if (history) result.termActivity = history;
     }
     const removedArticleCount = Object.keys(entries).filter((id) => !articleIds.has(id)).length;
-    const migrated = saved.version < 6 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length) || training.resetGroupIds.length > 0 || training.removedGroupIds.length > 0;
+    const migrated = archived > 0 || saved.version < 6 || resetArticleIds.length > 0 || resetConclusionArticleIds.length > 0 || removedArticleCount > 0 || resources.resetIds.length > 0 || Boolean(resources.resetTeachingIds?.length) || Boolean(resources.resetPlayIds?.length) || training.resetGroupIds.length > 0 || training.removedGroupIds.length > 0;
     const message = resetArticleIds.length
       ? `已保留收藏、现有篇目的手记与阅读位置；${resetArticleIds.length} 篇记录的课程内容已变更或旧版签名无法核对，其释义揭晓、练习、证据选择、结论及复习标记已重置，需重新学习。其他可核对篇目的记录保持不变。建议保留更新前的备份。`
       : saved.version === 1 ? "旧版学习记录已安全迁移，已核对的篇后和字词练习记录保留。" : "学习记录已恢复。";
@@ -190,7 +193,8 @@ export function restoreProgressWithReport(raw: string | null, articles: Article[
     const trainingMessage = (saved.version === 5 ? ' 已升级分级训练备份格式，原有课程、名篇、主问题、导学及互动记录保留。' : '')
       + (training.resetGroupIds.length ? ` ${training.resetGroupIds.length} 组分级训练内容或题目已修订，仅重置这些组的草稿、整体理解、提示与作答历史；其他学习记录不受影响。升级前记录请保留原始备份。` : '')
       + (training.removedGroupIds.length ? ` ${training.removedGroupIds.length} 组分级训练已不在当前题库，未导入其记录；请保留原始备份。` : '');
-    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + playMessage + trainingMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds, ...(resources.resetPlayIds?.length ? { resetPlayIds: resources.resetPlayIds } : {}), ...(training.resetGroupIds.length ? { resetTrainingIds: training.resetGroupIds } : {}), ...(training.removedGroupIds.length ? { removedTrainingIds: training.removedGroupIds } : {}) };
+    const notebookMessage = archived ? ` 有 ${archived} 则笔记的原题已修订，正文已保存在学习笔记的「随笔」里。` : "";
+    return { progress: result, status: migrated ? "migrated" : "restored", canRestore: true, message: message + conclusionMessage + resourceMessage + teachingMessage + playMessage + trainingMessage + notebookMessage + (removedArticleCount ? ` 另有 ${removedArticleCount} 篇已不在当前课程，未导入其记录；请保留原始备份。` : ""), resetArticleIds, resetConclusionArticleIds, removedArticleCount, resetResourceIds: resources.resetIds, ...(resources.resetPlayIds?.length ? { resetPlayIds: resources.resetPlayIds } : {}), ...(training.resetGroupIds.length ? { resetTrainingIds: training.resetGroupIds } : {}), ...(training.removedGroupIds.length ? { removedTrainingIds: training.removedGroupIds } : {}) };
   } catch { return failed("invalid", "学习备份不是有效的记录，尚未恢复。原始备份未被修改，请保留文件。"); }
 }
 
@@ -199,5 +203,8 @@ export function restoreProgress(raw: string | null, articles: Article[]): Progre
 }
 
 export function serializeProgress(data: Progress, articles: Article[]): string {
-  return JSON.stringify({ version: 6, revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
+  // Older clients can still read records without the new note types. A v7 envelope
+  // makes a pre-notebook client preserve an unfamiliar backup instead of dropping notes.
+  const version = Object.keys(data.learningNotes ?? {}).length ? 7 : 6;
+  return JSON.stringify({ version, ...(data.learningNotes && version === 7 ? { notePrompts: notePrompts(data.learningNotes, articles) } : {}), revision: contentRevision(articles), articleRevisions: Object.fromEntries(articles.map((article) => [article.id, articleRevision(article)])), warmupRevision: WARMUP_REVISION, conclusionOrderRevision: CONCLUSION_ORDER_REVISION, resourceRevisions, data });
 }

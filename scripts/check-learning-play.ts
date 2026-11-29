@@ -161,7 +161,7 @@ for (const version of [2, 3]) {
 const v1Progress = { ...oldProgress, resources: emptyResources() };
 const v1Envelope = { version: 1, revision: contentRevision(articles), data: v1Progress };
 assert.deepEqual(restoreProgressWithReport(JSON.stringify(v1Envelope), articles).progress, v1Progress, 'current-content v1 course backup remains compatible');
-assert.equal(restoreProgressWithReport(JSON.stringify({ ...oldEnvelope, version: 7 }), articles).status, 'unsupported');
+assert.equal(restoreProgressWithReport(JSON.stringify({ ...oldEnvelope, version: 8 }), articles).status, 'unsupported');
 
 const changed = structuredClone(all);
 changed.play!.cards['text-001'].revision = 'old';

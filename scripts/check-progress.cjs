@@ -49,14 +49,16 @@ assert.equal(legacyReport.status, 'migrated');
 assert.equal(legacyReport.canRestore, true);
 assert.match(legacyReport.message, /旧版/);
 
-// When repository history is present, independently rebuild the actually published
-// v1 snapshot. No temporary checkout and no reading from today's edited modules.
-const hasPublishedSnapshot = cp.spawnSync('git', ['cat-file', '-e', 'a4979a7:lib/content.ts'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' }).status === 0;
-if (hasPublishedSnapshot) {
+// Use the shipped implementation for compatibility checks whenever Git history
+// is available. Each release has a separate module cache.
+function fromPublishedRelease(revision) {
+  if (cp.spawnSync('git', ['cat-file', '-e', revision + ':lib/content.ts'], {
+    cwd: path.join(__dirname, '..'), stdio: 'ignore',
+  }).status !== 0) return null;
   const cache = new Map();
   const historicalModule = (name) => {
     if (cache.has(name)) return cache.get(name).exports;
-    const source = cp.execFileSync('git', ['show', `a4979a7:${name}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 10_000_000 });
+    const source = cp.execFileSync('git', ['show', revision + ':' + name], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 10_000_000 });
     const module = { exports: {} };
     cache.set(name, module);
     if (name.endsWith('.json')) module.exports = JSON.parse(source);
@@ -70,7 +72,11 @@ if (hasPublishedSnapshot) {
     }
     return module.exports;
   };
-  const published = historicalModule('lib/content.ts').articles;
+  return historicalModule;
+}
+const v1Snapshot = fromPublishedRelease('a4979a7');
+if (v1Snapshot) {
+  const published = v1Snapshot('lib/content.ts').articles;
   assert.equal(contentRevision(published), '95c097ac', 'Published snapshot global signature must stay exact');
   const publishedData = emptyProgress(published);
   publishedData.entries = Object.fromEntries(published.map((article) => [article.id, fullEntry(article)]));
@@ -217,4 +223,102 @@ assert.equal({}.polluted, undefined);
 
 // Migrated records must stay stable on the following refresh/export.
 assert.deepEqual(restoreProgress(serializeProgress(migrated.progress, revised), revised), migrated.progress);
-console.log('PROGRESS CHECKS PASSED: v1 migration, per-article v2 preservation, independent warmup, invalid/oversized/prototype payloads, empty storage and stable re-export.');
+
+// A single student can annotate a passage and several of its questions. Scores,
+// the three older reflection fields and the resource's existing memo stay intact.
+{
+  const { noteKey, saveLearningNote, collectLearningNotes } = require('../lib/learning-notes.ts');
+  const { libraryTexts } = require('../lib/resources.ts');
+  const { examPractice } = require('../lib/exam-practice.ts');
+  const examId = Object.keys(examPractice)[0];
+  const text = { kind: 'text', id: libraryTexts[0].id };
+  const sources = [
+    { kind: 'course', id: first.id, questionId: '1' },
+    { kind: 'course', id: first.id, questionId: '0' },
+    { kind: 'course', id: second.id, questionId: '0' },
+    { kind: 'exam', id: examId },
+    { kind: 'exam', id: examId, questionId: examPractice[examId][0].id },
+    { kind: 'training', id: 'V01' },
+    { kind: 'training', id: 'V01', questionId: 'V01Q1' },
+    { kind: 'free', id: 'my-first-note' },
+  ];
+  const old = JSON.parse(backup);
+  delete old.data.learningNotes;
+  old.data.resources.notes[text.id] = '旧版研读手记。';
+  const restored = restoreProgress(JSON.stringify(old), articles);
+  assert.equal(restored.resources.notes[text.id], '旧版研读手记。');
+  const oldNotebook = collectLearningNotes(restored, articles);
+  assert.ok(oldNotebook.some(item => item.body === '旧版研读手记。'));
+  const legacyReflection = oldNotebook.find(item => item.source.kind === 'course' &&
+    item.source.id === first.id && item.source.questionId === undefined);
+  assert.ok(Object.values(restored.entries[first.id].reflection).every(value => legacyReflection.body.includes(value)));
+  const original = structuredClone(restored);
+  let annotated = restored;
+  const bodies = sources.map((_, i) => '证据笔记 ' + i + '\n保留引文 <em>原句</em>。');
+  assert.equal(new Set(sources.map(noteKey)).size, sources.length);
+  for (const [i, source] of sources.entries()) annotated = saveLearningNote(annotated, source, bodies[i]);
+  assert.deepEqual(restored, original, 'adding annotations must not mutate prior state');
+  const items = collectLearningNotes(annotated, articles);
+  for (const [i, source] of sources.entries()) {
+    const matches = items.filter(item => noteKey(item.source) === noteKey(source));
+    assert.equal(matches.length, 1, 'one notebook item per source: ' + noteKey(source));
+    assert.equal(matches[0].body, bodies[i]);
+    assert.ok(matches[0].title.trim());
+  }
+  assert.deepEqual(annotated.entries, original.entries, 'notes cannot modify answers, reflections or completion');
+  assert.deepEqual(annotated.training, original.training);
+  assert.deepEqual(annotated.termActivity, original.termActivity);
+  assert.equal(annotated.resources.notes[examId], bodies[3], 'the existing resource editor shares the same passage memo');
+  const savedNotes = serializeProgress(annotated, articles);
+  assert.equal(JSON.parse(savedNotes).version, 7);
+  assert.deepEqual(restoreProgress(savedNotes, articles), annotated, 'notes and older memo fields round-trip together');
+  const reordered = articles.map(a => a.id === first.id
+    ? { ...a, questions: [a.questions[1], a.questions[0], ...a.questions.slice(2)] } : a);
+  const moved = restoreProgress(savedNotes, reordered);
+  assert.equal(moved.learningNotes[noteKey(sources[1])], bodies[0], 'question notes follow the prompt through a reorder');
+  assert.equal(moved.learningNotes[noteKey(sources[0])], bodies[1]);
+  const removed = articles.map(a => a.id === first.id ? { ...a, questions: [] } : a);
+  const archived = restoreProgressWithReport(savedNotes, removed);
+  assert.match(archived.message, /2 则笔记/);
+  const archivedItems = collectLearningNotes(archived.progress, removed).filter(item => item.context.includes('原题已修订'));
+  assert.deepEqual(archivedItems.map(item => item.body).sort(), [bodies[0], bodies[1]].sort());
+  assert.deepEqual(restoreProgress(serializeProgress(archived.progress, removed), removed), archived.progress);
+  const previousRelease = fromPublishedRelease('0c4460f');
+  if (previousRelease) {
+    const oldTools = previousRelease('lib/progress.ts');
+    const oldArticles = previousRelease('lib/content.ts').articles;
+    const previousBackup = oldTools.serializeProgress(original, oldArticles);
+    assert.equal(JSON.parse(previousBackup).version, 6);
+    assert.deepEqual(restoreProgress(previousBackup, articles), original, 'true pre-notebook v6 restores without rewriting original scores or memos');
+    assert.equal(oldTools.restoreProgressWithReport(savedNotes, oldArticles).canRestore, false, 'pre-notebook v6 must decline a v7 backup with new note types');
+  }
+
+  const retried = saveLearningNote(annotated, sources[1], '我补了一条原文证据。');
+  const withoutOne = saveLearningNote(retried, sources[1], '');
+  const remaining = collectLearningNotes(restoreProgress(serializeProgress(withoutOne, articles), articles), articles);
+  assert.ok(!remaining.some(item => noteKey(item.source) === noteKey(sources[1])));
+  assert.ok(remaining.some(item => noteKey(item.source) === noteKey(sources[2]) && item.body === bodies[2]));
+  assert.deepEqual(withoutOne.entries, original.entries);
+  assert.equal(withoutOne.resources.notes[text.id], '旧版研读手记。');
+  const malformed = JSON.parse(savedNotes);
+  malformed.data.learningNotes = { ...malformed.data.learningNotes,
+    [noteKey(sources[0])]: '探'.repeat(2500),
+    [noteKey(sources[5])]: { body: '畸形记录' },
+    [noteKey({ kind: 'training', id: 'V01', questionId: 'V02Q1' })]: '错组题号',
+    ['__proto__']: '伪造笔记',
+  };
+  const cleanedNotes = restoreProgress(JSON.stringify(malformed), articles);
+  const cleanedItems = collectLearningNotes(cleanedNotes, articles);
+  assert.equal(cleanedItems.find(item => noteKey(item.source) === noteKey(sources[0])).body.length, 2000);
+  assert.ok(!cleanedItems.some(item => ['畸形记录', '错组题号', '伪造笔记'].includes(item.body)));
+  assert.deepEqual(cleanedNotes.entries, original.entries);
+  assert.equal(cleanedNotes.resources.notes[text.id], '旧版研读手记。');
+  const passageOnly = saveLearningNote(original, text, '更新旧版整篇手记。');
+  const free = sources.at(-1);
+  const temporaryNote = saveLearningNote(passageOnly, free, '待整理的随笔。');
+  const removedLast = saveLearningNote(temporaryNote, free, '');
+  assert.equal(Object.hasOwn(removedLast, 'learningNotes'), false);
+  assert.equal(JSON.parse(serializeProgress(removedLast, articles)).version, 6, 'legacy-compatible records keep a v6 envelope after their last new note is deleted');
+  assert.deepEqual(restoreProgress(serializeProgress(removedLast, articles), articles), passageOnly);
+}
+console.log('PROGRESS CHECKS PASSED: historical migrations, notebook v7 round-trip and v6 compatibility, independent warmup, invalid/oversized payloads and stable re-export.');

@@ -366,7 +366,7 @@ assert.deepEqual(changedReport.resetArticleIds, []);
 const removedEnvelope = JSON.parse(serialized);
 removedEnvelope.data.training.groups.V999 = removedEnvelope.data.training.groups[firstUnit.id];
 assert.deepEqual(progress.restoreProgressWithReport(JSON.stringify(removedEnvelope), articles).removedTrainingIds, ['V999']);
-for (const version of [7, 999, '6', null]) {
+for (const version of [8, 999, '6', null]) {
   const report = progress.restoreProgressWithReport(JSON.stringify({ ...JSON.parse(serialized), version }), articles);
   assert.equal(report.status, 'unsupported'); assert.equal(report.canRestore, false);
 }
