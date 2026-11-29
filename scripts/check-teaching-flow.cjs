@@ -115,7 +115,8 @@ for (const article of articles) {
   const fresh = markup(Practice, base);
   const paragraphs = article.paragraphs.map(paragraph => paragraph.map(segment => segment.text).join(''));
   assert.ok(fresh.includes('id="practice-source"'), `${article.id}: practice must retain source text`);
-  for (const paragraph of paragraphs) assert.ok(fresh.includes(`<p class="practice-original-paragraph">${escaped(paragraph)}</p>`), `${article.id}: incomplete original paragraph`);
+  const displayedParagraphs = [...fresh.matchAll(/<p\b[^>]*class="practice-original-paragraph"[^>]*>([\s\S]*?)<\/p>/g)].map(match => match[1]);
+  assert.deepEqual(displayedParagraphs, paragraphs.map(escaped), `${article.id}: original paragraphs must remain complete and in source order`);
   assert.equal(occurrences(fresh, 'class="attempt-options"'), article.questions.length);
   assert.equal(occurrences(fresh, '想好了，核对判断'), article.questions.length);
   assert.equal(occurrences(fresh, 'class="attempt-explanation"'), 0, `${article.id}: feedback must not reveal before confirmation`);
@@ -347,3 +348,71 @@ assert.equal(readingNotes, 218);
 assert.equal(examQuestions, 51);
 assert.equal(readingMethods.length * 2, 6);
 console.log(`TEACHING FLOW CHECKS PASSED: ${articles.length} course originals / ${courseQuestions} explicit-confirm questions / ${readingNotes} evidence-before-meaning tasks; ${examSets.length} exam sets / ${examQuestions} main questions / ${savedExamAnswers} saved-answer explanations; 6 workshop questions with independent transfer. Original index conventions and finish-draft guard preserved.`);
+
+const { rubricExcerpt, rubricContextNote } = require('../app/training-grading-excerpts.ts');
+const { TrainingRubricFeedback } = require('../app/training-grading.tsx');
+const { TrainingEvidenceProvider } = require('../app/training-evidence.tsx');
+const { locateTrainingEvidence, trainingParagraphs } = require('../lib/training-evidence.ts');
+
+function receiptFor(unit, question, saved) {
+  return markup(TrainingEvidenceProvider, { group: unit, enabled: true,
+    children: React.createElement(TrainingRubricFeedback, { question, saved }) });
+}
+
+let linkedPoints = 0;
+let scoringStates = 0;
+for (const unit of trainingData.units) {
+  let linksForUnit = 0;
+  for (const q of trainingData.questions.filter(q => q.groupId === unit.id && q.kind === 'short')) {
+    for (const [i] of q.rubric.entries()) {
+      const quote = rubricExcerpt(q, i);
+      if (!quote) continue;
+      linksForUnit++;
+      const fragments = locateTrainingEvidence(unit, q, quote);
+      assert.equal(fragments.length, quote.split('\n').length, q.id);
+      for (const fragment of fragments) {
+        assert.ok(fragment.locations.length, q.id + ' point ' + (i + 1) + ' must locate every part of the quote');
+        for (const location of fragment.locations) {
+          const text = trainingParagraphs(unit.passages[location.passageIndex].text)[location.paragraphIndex];
+          assert.equal(text.slice(location.start, location.end), fragment.quote, q.id);
+        }
+      }
+      assert.equal(rubricExcerpt({ ...q, revision: 'changed' }, i), undefined, 'never attach an old excerpt to revised scoring points');
+    }
+    for (let mask = -1; mask < 2 ** q.rubric.length; mask++) {
+      const saved = mask < 0 ? undefined : q.rubric.map((_, i) => i).filter(i => (1 << i) & mask);
+      const status = !saved ? 'pending' : !saved.length ? 'zero' : saved.length === q.rubric.length ? 'full' : 'partial';
+      const html = receiptFor(unit, q, saved);
+      assert.ok(html.includes('data-state="' + status + '"'), q.id);
+      if (saved) {
+        assert.ok(html.includes('定位原句'), q.id + ': every confirmed answer must have evidence');
+        assert.equal(html.includes('下一处可补'), status !== 'full', q.id);
+        if (saved.some(i => rubricExcerpt(q, i))) assert.ok(html.includes('grading-earned-evidence'), q.id);
+      } else assert.ok(!html.includes('定位原句'), q.id + ': do not invent confirmed feedback for a pending question');
+      scoringStates++;
+    }
+  }
+  assert.ok(linksForUnit > 0, unit.id + ': re-review excerpts if all reviewed point links disappear');
+  linkedPoints += linksForUnit;
+}
+const essayById = id => trainingData.questions.find(q => q.id === id);
+const unitFor = q => trainingData.units.find(u => u.id === q.groupId);
+const eitherExample = essayById('V13Q4');
+assert.equal(rubricExcerpt(eitherExample, 0), undefined);
+assert.equal(rubricExcerpt(eitherExample, 1), undefined);
+assert.ok(rubricContextNote(eitherExample).includes('任选一例'), 'accept both allowed examples');
+const negative = essayById('V20Q5');
+assert.equal(rubricExcerpt(negative, 0), undefined);
+assert.equal(rubricExcerpt(negative, 1), undefined);
+const negativeReceipt = receiptFor(unitFor(negative), negative, []);
+assert.ok(negativeReceipt.includes('不宜') && negativeReceipt.includes('本题原文依据 · 结合上下文核对'));
+assert.ok(!negativeReceipt.includes('<details'), 'fallback evidence must already be visible');
+assert.match(rubricExcerpt(essayById('V24Q5'), 1), /非.*则/, 'retain the complete conditional');
+const dual = essayById('V22Q4');
+const dualReceipt = receiptFor(unitFor(dual), dual, [0]);
+assert.ok(dualReceipt.includes('grading-earned-evidence') && dualReceipt.includes('grading-gap-evidence'));
+assert.ok(dualReceipt.includes('data-passage-index="0"') && dualReceipt.includes('data-passage-index="1"'),
+  'earned and missing points in this cross-text question must point to their respective passages');
+assert.deepEqual(rubricExcerpt(essayById('V20Q4'), 2).split('\n'), ['宫中之事', '营中之事']);
+assert.equal(rubricContextNote({ ...negative, revision: 'changed' }), undefined);
+console.log('RUBRIC FEEDBACK CHECKED:', scoringStates, 'scoring states and', linkedPoints, 'reviewed point-level source links.');

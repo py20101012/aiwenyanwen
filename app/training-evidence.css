@@ -1,0 +1,9 @@
+.training-evidence-links { margin: .55rem 0; min-width: 0; }
+.training-evidence-fragment + .training-evidence-fragment { margin-top: .85rem; }
+.training-evidence-fragment blockquote { margin: 0 0 .25rem; padding: .35rem .8rem; border-left: 3px solid #9dad91; color: #2f4839; font: 1.05rem/1.8 var(--serif); overflow-wrap: anywhere; }
+.training-evidence-targets { display: flex; flex-wrap: wrap; gap: .2rem .8rem; }
+.training-evidence-links button, .training-evidence-return { display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; padding: .3rem .25rem; color: #225d48; font: 600 .87rem/1.5 var(--sans); text-align: left; text-decoration: underline; text-underline-offset: .23em; background: transparent; }
+.training-evidence-return { margin-bottom: .35rem; padding-inline: .7rem; border: 1px solid #adbda4; border-radius: .3rem; background: #f2f5eb; }
+.training-evidence-hit { color: #292818; background: #ffe397; border-radius: .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.training-evidence-hit:focus { outline: 2px solid #866723; outline-offset: 2px; }
+.training-evidence-unmatched { margin: .3rem 0; color: #635b45; font: .87rem/1.65 var(--sans); }

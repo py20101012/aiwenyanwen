@@ -125,10 +125,9 @@ function checkTrainingData(data) {
     }
     assert.equal(q.hints.length, q.groupId.startsWith('V') ? 2 : 0, `${q.id}: hints lost or invented`);
     q.hints.forEach((h, i) => assert(h.startsWith(`提示${i + 1}：`), `${q.id}: hint order`));
-    const bodies = q.text ? [normal(q.text)] : group.passages.map(p => normal(p.text));
+    const paragraphs = 'passages' in group ? group.passages.flatMap(p => lines(p.text)) : lines(q.text);
     for (const fragment of lines(q.evidence)) {
-      const quote = normal(fragment);
-      assert(quote && bodies.some(body => body.includes(quote)), `${q.id}: evidence not found within a given material: ${fragment}`);
+      assert(paragraphs.some(body => body.includes(fragment)), `${q.id}: evidence must appear verbatim in one source paragraph: ${fragment}`);
       evidenceFragments++;
     }
     const { revision, ...content } = q;

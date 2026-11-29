@@ -4,6 +4,10 @@
 .grading-header { padding: 1.25rem clamp(1rem, 4vw, 2.2rem); background: #234838; color: #fffdf1; }
 .grading-header p { margin: 0 0 .25rem; font-size: .85rem; color: #d2e3d2; }
 .grading-header h2, .grading-invitation h2 { margin: 0; font: 600 clamp(1.4rem, 2.5vw, 1.85rem)/1.45 var(--serif); }
+.training .grading-header h2 { color: #fffdf1; }
+.grading-progress progress::-webkit-progress-bar { background: #466852; }
+.grading-progress progress::-webkit-progress-value { background: #efcc84; }
+.grading-progress progress::-moz-progress-bar { background: #efcc84; }
 .grading-progress { min-width: 7rem; font-size: .88rem; }
 .grading-progress progress { display: block; width: 100%; height: .55rem; margin-top: .35rem; accent-color: #efcc84; }
 .grading-body { padding: clamp(1rem, 3.5vw, 2.2rem); }
@@ -19,7 +23,11 @@
 
 .grading-reference summary, .grading-long-answer summary { cursor: pointer; color: #345e48; line-height: 1.6; }
 .grading-reference[open] h4 { margin-top: .6rem; }
-.grading-long-answer summary span { text-decoration: underline; text-underline-offset: .17em; }
+.grading-long-answer summary { display: flex; align-items: center; gap: .45rem; min-height: 44px; }
+.grading-long-answer summary::-webkit-details-marker { display: none; }
+.grading-long-answer summary b, .grading-read-all { flex-shrink: 0; }
+.grading-excerpt { color: #526054; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grading-read-all { text-decoration: underline; text-underline-offset: .17em; }
 .grading-zero { background: #f8f7f2; }
 .grading-criteria { margin: 1.3rem 0 .7rem; min-width: 0; border: 0; padding: 0; }
 .grading-criteria legend { margin-bottom: .5rem; font-weight: 600; }
@@ -34,15 +42,36 @@
 .grading-invitation button { flex-shrink: 0; }
 .grading-invitation p { margin: .25rem 0 0; line-height: 1.65; }
 .grading-results { list-style: none; padding: 0; }
-.grading-results li { padding: .7rem 0; border-top: 1px solid #d2dcd0; }
-.grading-results li div { display: flex; gap: 1rem; }
-.grading-results button { text-decoration: underline; text-underline-offset: .2em; color: #305b42; }
+.grading-results > li { padding: 1rem 0; border-top: 1px solid #c9d6c9; }
+.grading-result-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1rem; }
+.grading-result-heading span { font-weight: 650; }
+.grading-result-heading b { font-size: .86rem; color: #395b47; }
+.grading-result-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.grading-result-actions button { text-decoration: underline; text-underline-offset: .2em; color: #305b42; }
+.grading-point-feedback { margin: .65rem 0; }
+.grading-point-feedback p { margin: .35rem 0; line-height: 1.7; }
+.grading-point-feedback p > b, .grading-draft-gap b { margin-right: .55em; color: #315642; }
+.grading-point-feedback .grading-gap { padding: .35rem .7rem; border-left: 3px solid #bd9769; background: #faf4e8; }
+.grading-point-feedback .grading-gap > b, .grading-draft-gap b { color: #715431; }
+.grading-point-feedback[data-state="pending"] { color: #586459; }
+.grading-point-evidence > small, .grading-question-evidence > small { display: block; margin-top: .5rem; color: #526553; }
+.grading-point-feedback .grading-shared-quote { font-size: .88rem; color: #526553; }
+.grading-result-answer summary, .grading-question-evidence summary, .grading-last-review > summary { cursor: pointer; min-height: 44px; align-content: center; color: #395e48; }
+.grading-result-answer p, .grading-original p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.grading-original h4, .grading-original p { margin: .4rem 0; }
+.grading-supplement-entry { margin: .5rem 0; }
+.grading-supplement-prompt, .grading-draft-gap { line-height: 1.7; }
+.grading-draft-gap { margin-top: -.2rem; color: #554835; }
+.grading-last-review { margin: 1rem 0 0; border-top: 1px solid #d7dece; }
+.grading-desk > .choice-recap { margin: 0; border-radius: 0; }
 @media (max-width: 600px) {
   .grading-invitation { align-items: stretch; flex-direction: column; gap: .7rem; }
   .grading-comparison { grid-template-columns: 1fr; margin-block: .5rem; gap: .4rem; }
-  .grading-comparison section, .grading-reference { padding: .6rem .75rem; }
-  .grading-reference summary, .grading-long-answer summary { display: list-item; min-height: 44px; align-content: center; }
+  .grading-comparison section, .grading-reference { min-width: 0; padding: .25rem .65rem; }
+  .grading-reference summary { display: list-item; min-height: 44px; align-content: center; }
+  .grading-desk > .choice-recap > summary { padding-block: .5rem; min-height: 44px; }
   .grading-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; padding: .85rem 1rem; }
+  .grading-header .grading-confirmed-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .grading-progress { min-width: 0; }
   .grading-instruction { margin-block: .25rem .5rem; }
   .grading-criteria { margin-top: .8rem; }

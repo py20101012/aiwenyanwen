@@ -7,7 +7,7 @@ import { orderOptions } from "@/lib/option-order";
 import { levels } from "@/lib/curriculum";
 import { LearningNoteContext, LearningNoteEditor, type NotebookDrafts } from "@/app/learning-note-editor";
 import { saveLearningNote, type NoteSource } from "@/lib/learning-notes";
-import { Study } from "@/app/study";
+import { Study, type StudySection } from "@/app/study";
 import { SiteNavigation } from "@/app/site-navigation";
 import { courseClues, type ReviewTarget } from "@/lib/mistake-notebook";
 import { recordTermActivity } from "@/lib/term-activity";
@@ -34,6 +34,7 @@ export default function Home() {
   const [progress, replaceProgress] = useState<Progress>(() => emptyProgress(articles));
   const [courseFinish, setCourseFinish] = useState<CourseFinish | null>(null);
   const reviewTarget = useRef<ReviewTarget | null>(null);
+  const studySection = useRef<{ section: StudySection; groupId?: string } | null>(null);
   const [noteTarget, setNoteTarget] = useState<NoteSource | null>(null);
   const notebookDrafts = useRef<NotebookDrafts>(new Map());
   const consumeNoteTarget = useCallback(() => setNoteTarget(null), []);
@@ -132,6 +133,11 @@ export default function Home() {
 
   useEffect(() => {
     if (noteTarget) return;
+    if (view === "study" && studySection.current) {
+      const id = { report: "semester-report-title", mistakes: "mistake-book-title", backup: "study-backup-title" }[studySection.current.section];
+      const frame = requestAnimationFrame(() => { visitLearningSection(id); studySection.current = null; });
+      return () => cancelAnimationFrame(frame);
+    }
     const target = reviewTarget.current;
     if (target && ((view === 'practice' && target.source === 'course') || (view === 'exams' && target.source === 'exam'))) {
       const id = (target.source === 'course' ? 'course-question-' : 'question-') + target.questionId;
@@ -155,6 +161,11 @@ export default function Home() {
       const sourceArticle = articles.find(item => item.id === target.groupId);
       if (sourceArticle) chooseArticle(sourceArticle, 'practice');
     }
+  };
+  const openStudy = (section: StudySection, groupId?: string) => {
+    reviewTarget.current = null;
+    studySection.current = { section, groupId };
+    setView("study");
   };
   const openNote = (source: NoteSource) => {
     if (source.kind === "free") return;
@@ -220,9 +231,9 @@ export default function Home() {
       {unreadableBackup !== null && <section className="recovery-notice content-wrap"><h2>先保留旧记录</h2><p>原始数据未被覆盖。请复制下面的内容另存，或去“我的学习”导入可用备份。只有你确认后，才会用当前进度开始保存。</p><details><summary>展开原始记录以便另存</summary><textarea aria-label="无法恢复的原始学习记录" readOnly value={unreadableBackup} rows={5} onFocus={(event) => event.target.select()} /></details><button onClick={() => { setUnreadableBackup(null); setRecoveryMessage("已按你的确认启用当前学习记录保存。"); }}>已另存旧记录，启用当前记录</button></section>}
       {upgradeBackup !== null && view === "study" && <details className="recovery-notice content-wrap"><summary>保留的升级前备份 · 可复制另存</summary><p>课程变更前的原始记录另存于此浏览器，不会随本次学习改写。它不是跨设备云备份；清理浏览器或“清除全部记录”会一并移除。</p><textarea aria-label="升级前学习备份" readOnly value={upgradeBackup} rows={4} onFocus={(event) => event.target.select()} /></details>}
       {view === "library" && <Library onSelect={chooseArticle} progress={progress} onFavorite={toggleFavorite} onWarmup={(warmup) => setProgress((current) => ({ ...current, warmup }))} onTraining={() => setView("training")} />}
-      {view === "training" && <GradedTraining initialNote={noteTarget?.kind === "training" ? noteTarget : undefined} initialTarget={reviewTarget.current?.source === "training" ? reviewTarget.current : undefined} progress={progress.training ?? emptyTraining()} onChange={change => setProgress(current => ({ ...current, training: change(current.training ?? emptyTraining()) }))} onBackup={() => setView('study')} />}
+      {view === "training" && <GradedTraining initialNote={noteTarget?.kind === "training" ? noteTarget : undefined} initialTarget={reviewTarget.current?.source === "training" ? reviewTarget.current : undefined} progress={progress.training ?? emptyTraining()} onChange={change => setProgress(current => ({ ...current, training: change(current.training ?? emptyTraining()) }))} onStudy={openStudy} />}
       {view === "play" && <LearningPlay progress={progress.resources} onOpen={openResources} onChange={change => setProgress(current => ({ ...current, resources: change(current.resources) }))} />}
-      {view === "study" && <Study onOpenNote={openNote} onReviewQuestion={openReviewQuestion} articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
+      {view === "study" && <Study initialSection={studySection.current?.section} initialGroup={studySection.current?.groupId} onOpenNote={openNote} onReviewQuestion={openReviewQuestion} articles={articles} progress={progress} onSelect={chooseArticle} onChange={setProgress} onRestore={restoreConfirmed} onFavorite={toggleFavorite} onResource={openResources} onPlay={() => setView("play")} onTraining={() => setView("training")} />}
       {(view === "texts" || view === "exams") && <ResourceLibrary mode={view} progress={progress.resources} onMode={openResources} onChange={(change) => setProgress((current) => ({ ...current, resources: change(current.resources) }))} />}
       {view === "reading" && (
         <Reading
@@ -258,7 +269,7 @@ export default function Home() {
       )}
       {view === "result" && <Result key={article.id} article={article} correct={correct} entry={entry} finish={courseFinish}
         onTransfer={(id, answer) => updateEntry(current => ({ ...current, words: { ...current.words, [id]: { ...(current.words[id] ?? emptyWord()), transfer: answer, transferFromResult: true } } }))}
-        nextArticle={suggestedCourse(progress)} onNext={chooseArticle} onStudy={() => setView("study")}
+        nextArticle={suggestedCourse(progress)} onNext={chooseArticle} onStudy={() => openStudy("report")}
         onCorrect={index => openReviewQuestion({ source: "course", groupId: article.id, questionId: String(index) })}
         onAgain={() => setView("reading")} onLibrary={() => setView("library")} />}
       </>}
@@ -492,6 +503,9 @@ function Practice({ article, answers, previouslyCompleted, onAnswer, onFinish, o
   const canClaimFirst = useRef(!previouslyCompleted && article.questions.some((_, index) => answers[index] === undefined));
   const [correctedQuestions, setCorrectedQuestions] = useState<number[]>([]);
   const [returnQuestion, setReturnQuestion] = useState<number | null>(null);
+  const [sourceParagraph, setSourceParagraph] = useState<number | null>(null);
+  const paragraphs = article.paragraphs.map(parts => parts.map(part => part.text).join(""));
+  const showPassage = returnQuestion !== null && answers[returnQuestion] !== undefined && !drafts[returnQuestion];
   const complete = Object.keys(answers).length === article.questions.length;
   const hasDraft = Object.values(drafts).some(Boolean);
   const draftIndex = article.questions.findIndex((_, index) => drafts[index]);
@@ -528,12 +542,18 @@ function Practice({ article, answers, previouslyCompleted, onAnswer, onFinish, o
       <nav className="practice-question-index" aria-label="本篇练习导航">{article.questions.map((_, index) => <button key={index} data-answered={answers[index] !== undefined} onClick={() => visitLearningSection(`course-question-${index}`)}>第 {index + 1} 题 · {drafts[index] ? '待核对' : answers[index] === undefined ? '待尝试' : '已核对'}</button>)}</nav>
     </details>
     <div className="practice-reading-layout">
-      <aside className="practice-source" id="practice-source" tabIndex={-1}>{returnQuestion !== null && <button className="practice-question-return" onClick={() => visitLearningSection(`course-question-${returnQuestion}`)}>回到第 {returnQuestion + 1} 题 ↓</button>}<p className="eyebrow">带着全文做题</p><h2>《{article.title}》</h2><p className="source">{article.author}</p>{article.readingNotice && <p className="reading-safety">{article.readingNotice}</p>}{article.paragraphs.map((paragraph, index) => <p className="practice-original-paragraph" key={index}>{paragraph.map((segment) => segment.text).join("")}</p>)}</aside>
+      <aside className="practice-source" id="practice-source" tabIndex={-1}>{returnQuestion !== null && <button className="practice-question-return" onClick={() => visitLearningSection(`course-question-${returnQuestion}`)}>回到第 {returnQuestion + 1} 题 ↓</button>}<p className="eyebrow">带着全文做题</p><h2>《{article.title}》</h2><p className="source">{article.author}</p>{article.readingNotice && <p className="reading-safety">{article.readingNotice}</p>}{paragraphs.map((paragraph, index) => <p id={'practice-paragraph-' + index} tabIndex={-1} className="practice-original-paragraph" key={index}>
+        {showPassage && sourceParagraph === index ? <mark aria-label="本题相关原文段落">{paragraph}</mark> : paragraph}</p>)}</aside>
       <div className="question-list">{article.questions.map((question, questionIndex) => {
         const ordered = orderedQuestions[questionIndex];
         const related = article.notes.filter(note => question.question.includes(`“${note.term}”`) || question.question.includes(`“${note.term}`));
-        const locate = () => { setReturnQuestion(questionIndex); visitLearningSection('practice-source'); };
         const { evidence } = courseClues(article, question);
+        const locate = () => {
+          const paragraph = evidence && answers[questionIndex] !== undefined && !drafts[questionIndex] ? paragraphs.indexOf(evidence) : -1;
+          setReturnQuestion(questionIndex);
+          setSourceParagraph(paragraph >= 0 ? paragraph : null);
+          visitLearningSection(paragraph >= 0 ? 'practice-paragraph-' + paragraph : 'practice-source');
+        };
         const selected = answers[questionIndex] === undefined ? null : ordered.options[answers[questionIndex]];
         return <section className="question" id={`course-question-${questionIndex}`} tabIndex={-1} key={question.question}>
           <span className="question-no">0{questionIndex + 1}</span><h2>{question.question}</h2>

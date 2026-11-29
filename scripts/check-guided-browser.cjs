@@ -17,6 +17,7 @@ const { articles } = require('../lib/content.ts');
 const { orderOptions } = require('../lib/option-order.ts');
 const { STORAGE_KEY } = require('../lib/progress.ts');
 const { trainingData } = require('../lib/training-data.ts');
+const { checkFiveLevelResults, locateOriginal } = require('./training-results-browser.cjs');
 const out = path.resolve(__dirname, '../out');
 const origin = 'http://localhost:30247';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
@@ -204,10 +205,26 @@ async function checkCourse(page) {
     const ordered = orderOptions(q.options, q.correctIndex, lesson.id + '-q' + index);
     const answer = index === 0 ? (ordered.correctIndex + 1) % q.options.length : ordered.correctIndex;
     const choices = section.locator('.attempt-choice');
+    if (index === 0) {
+      await choices.locator('.attempt-locate').click();
+      await focused(page, 'practice-source');
+      assert.equal(await page.locator('#practice-source mark').count(), 0);
+      await page.locator('.practice-question-return').click();
+    }
     await confirmChoice(choices, answer);
     assert.equal(await choices.locator('.attempt-explanation').count(), 0);
     await choices.getByRole('button', { name: '想好了，核对判断' }).click();
     await choices.locator('.attempt-explanation').waitFor();
+    if (index === 0) {
+      const evidence = choices.locator('.attempt-explanation blockquote');
+      if (await evidence.count()) {
+        await choices.locator('.attempt-locate').click();
+        await page.waitForFunction(() => document.activeElement?.matches('.practice-original-paragraph') && !!document.activeElement.querySelector('mark'));
+        assert.equal(await page.locator('#practice-source mark').innerText(), await evidence.innerText());
+        await page.locator('.practice-question-return').click();
+        await focused(page, 'course-question-0');
+      }
+    }
     await section.locator('.course-followup').click();
     if (index + 1 < lesson.questions.length) await focused(page, 'course-question-' + (index + 1));
   }
@@ -346,6 +363,9 @@ async function checkCard(page) {
   assert.match(result, /答对\s*1\s*题/);
   assert.doesNotMatch(result, /全部答对|满分|全部掌握/);
   assert.doesNotMatch(result, /上次答错/);
+  const card = trainingData.cards.find(item => item.id === 'K001');
+  const first = trainingData.questions.find(item => item.id === card.questionIds[0]);
+  await locateOriginal(page, page.locator('#training-q-' + first.id), card, first, first.evidence.split(/\r?\n/)[0]);
   await checkTrainingTransfer(page, 'K001', page.locator('#training-submit'));
   await page.reload();
   await page.getByRole('navigation', { name: '五级训练栏目' }).getByRole('button', { name: '积累与运用' }).click();
@@ -587,12 +607,13 @@ async function run() {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin);
-        for (const check of [checkMenu, checkCourse, checkGrading, checkCard, checkPuzzle, checkNotebook]) {
+        const checkLevels = page => checkFiveLevelResults(page, { goTo, progress, trainingData });
+        for (const check of [checkMenu, checkCourse, checkGrading, checkCard, checkPuzzle, checkNotebook, checkLevels]) {
           await check(page);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), check.name + ' overflow');
         }
         assert.deepEqual(errors, []);
-        console.log('PASS ' + width + 'px: navigation, transfer, graded review, card retry, reading puzzle and notebook from source to saved review');
+        console.log('PASS ' + width + 'px: navigation, transfer, notebook, reading puzzle, card retry and L1–L5 submission, self-assessment and original evidence');
       } finally { await ctx.close(); }
     }
   } finally { await browser.close(); }

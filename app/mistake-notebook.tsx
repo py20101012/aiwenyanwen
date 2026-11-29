@@ -6,20 +6,25 @@ import './mistake-notebook.css';
 
 const sources = { course: '篇后练习', exam: '真题选文配套题', training: '五级训练' };
 
-export function MistakeNotebook({ items, onOpen }: { items: NotebookItem[]; onOpen: (target: ReviewTarget) => void }) {
-  const [status, setStatus] = useState<'wrong' | 'pending' | 'corrected'>('wrong');
+export function MistakeNotebook({ items, initialGroup, onOpen }: { items: NotebookItem[]; initialGroup?: string; onOpen: (target: ReviewTarget) => void }) {
+  const [group, setGroup] = useState(initialGroup);
+  const entries = group ? items.filter(item => item.source === 'training' && item.groupId === group) : items;
+  const [status, setStatus] = useState<'wrong' | 'pending' | 'corrected'>(() => {
+    if (!group || entries.some(item => !item.corrected && !item.pending)) return 'wrong';
+    return entries.some(item => item.pending) ? 'pending' : 'corrected';
+  });
   const pending = status === 'pending';
   const [source, setSource] = useState('all');
   const [skill, setSkill] = useState('');
   const [limit, setLimit] = useState(12);
-  const scoped = items.filter(item => (item.corrected ? status === 'corrected' : item.pending ? pending : status === 'wrong') && (source === 'all' || source === item.source));
+  const scoped = entries.filter(item => (item.corrected ? status === 'corrected' : item.pending ? pending : status === 'wrong') && (source === 'all' || source === item.source));
   const skills = new Map<string, number>();
   for (const item of scoped) skills.set(item.skill, (skills.get(item.skill) ?? 0) + 1);
   const selectedSkill = skills.has(skill) ? skill : '';
   const visible = scoped.filter(item => !selectedSkill || item.skill === selectedSkill);
-  const awaiting = items.filter(item => item.pending).length;
-  const corrected = items.filter(item => item.corrected).length;
-  const tabs = [['wrong', '待订正', items.length - awaiting - corrected], ['pending', '待核评', awaiting], ['corrected', '已订正', corrected]] as const;
+  const awaiting = entries.filter(item => item.pending).length;
+  const corrected = entries.filter(item => item.corrected).length;
+  const tabs = [['wrong', '待订正', entries.length - awaiting - corrected], ['pending', '待核评', awaiting], ['corrected', '已订正', corrected]] as const;
   return <section className="mistake-book" aria-labelledby="mistake-book-title">
     <header><p className="eyebrow">我的学习 / 复习</p><h2 id="mistake-book-title" tabIndex={-1}>自动错题本</h2>
       <p>核对篇后练习、真题选文配套主问题或提交五级训练后，错题会自动收进来。订正后，有旧错答的题会移到「已订正」，可以随时回来温习。</p>
@@ -28,9 +33,10 @@ export function MistakeNotebook({ items, onOpen }: { items: NotebookItem[]; onOp
       <button type="button" key={value} aria-pressed={status === value} className={status === value ? 'active' : ''} onClick={() => { setStatus(value); setSkill(''); setLimit(12); }}>
         {label} · {count}
       </button>)}</div>
-      <label>题目来源 <select value={source} onChange={e => { setSource(e.target.value); setSkill(''); setLimit(12); }}>
+      {group ? <div><strong>本组 · {entries[0]?.title || group}</strong> <button type="button" className="outline-button" onClick={() => { setGroup(undefined); setLimit(12); setSkill(''); }}>查看全部篇目</button></div>
+        : <label>题目来源 <select value={source} onChange={e => { setSource(e.target.value); setSkill(''); setLimit(12); }}>
         <option value="all">全部来源</option>{Object.entries(sources).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select></label>
+      </select></label>}
     </div>
     {scoped.length > 0 && <label className="book-skill">按考点复习 <select value={selectedSkill} onChange={e => { setSkill(e.target.value); setLimit(12); }}>
       <option value="">全部考点（{scoped.length} 题）</option>{[...skills].sort((a,b) => b[1]-a[1]).map(([name,count]) => <option key={name} value={name}>{name}（{count} 题）</option>)}

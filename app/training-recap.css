@@ -1,0 +1,29 @@
+.choice-recap {
+  margin: 1rem 0;
+  background: #fcfaf3;
+  color: #263c34;
+  border: 1px solid #cbd4c6;
+  border-radius: .75rem;
+  min-width: 0;
+}
+.choice-recap > summary {
+  padding: .8rem 1rem;
+  cursor: pointer;
+  line-height: 1.7;
+  font-size: .94rem;
+}
+.choice-recap > summary > span:first-child { margin-right: .7rem; }
+.choice-recap-action { color: #415f50; font-size: .84rem; margin-left: .65rem; text-decoration: underline; text-underline-offset: .2em; }
+.choice-recap-body { padding: .2rem 1rem 1rem; line-height: 1.75; overflow-wrap: anywhere; }
+.choice-recap-body > p { margin: .45rem 0; }
+.choice-recap-body > h4 { margin: .8rem 0 .45rem; font-size: 1.05rem; }
+.choice-recap-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.training .choice-recap-tabs button {
+  padding: .5rem .75rem; min-height: 42px; border: 1px solid #adbaab; border-radius: 2rem;
+  font-size: .85rem; background: #fffefa; color: #294537;
+}
+.training .choice-recap-tabs button[aria-pressed="true"] { background: #264e3f; color: #fff; border-color: #264e3f; }
+.choice-recap-answer { padding-left: .65rem; border-left: 3px solid #b39966; }
+.training-writing-help { margin: .6rem 0; font-size: .9rem; color: #365442; }
+.training-writing-help summary { cursor: pointer; padding: .45rem 0; }
+.training-writing-help p { margin: .15rem 0 .6rem; padding-left: .7rem; border-left: 2px solid #b39a67; line-height: 1.75; }

@@ -50,7 +50,7 @@ export function SemesterReport({ progress, onReview }: { progress: Progress; onR
   ] as const;
   return <section className="semester-report" aria-labelledby="semester-report-title">
     <header className="semester-heading">
-      <div><h2 id="semester-report-title">学期报告</h2>
+      <div><h2 id="semester-report-title" tabIndex={-1}>学期报告</h2>
         <p>{term.start} 至 {term.end} · 北京时间</p></div>
       <label>查看学期<select value={key} onChange={event => setSelected(event.target.value)}>
         {terms.map(value => <option value={value} key={value}>{semesterDetails(value).label}</option>)}
